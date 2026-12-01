@@ -1,2 +1,7 @@
 node_modules/
 .vs/
+sitio/
+.cloudflare/
+.wrangler/
+.env*
+.dev.vars*
