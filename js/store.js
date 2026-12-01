@@ -58,7 +58,13 @@
     const x = extras || {};
     cat = sinCatalogos();
     for (const tipo of Object.keys(cat)) cat[tipo] = catalogosApi[tipo].map((x) => itemDesdeApi(tipo, x));
-    listaLocalidades = localidadesApi.map((l) => ({ id: 'loc-' + l.id, nombre: l.nombre, activa: l.activa !== false }));
+    listaLocalidades = localidadesApi.map((l) => ({
+      id: 'loc-' + l.id, nombre: l.nombre, activa: l.activa !== false,
+      departamento: l.departamento || null, numeroDepartamento: l.numeroDepartamento || null, orden: l.orden || 0,
+    }));
+    // Un nombre repetido en dos departamentos se distingue por el departamento.
+    const repetidos = new Set(listaLocalidades.map((l) => l.nombre).filter((n, i, todos) => todos.indexOf(n) !== i));
+    for (const l of listaLocalidades) if (repetidos.has(l.nombre) && l.departamento) l.nombre += ' (' + l.departamento + ')';
     listaUsuarios = usuariosApi.map((u) => ({
       id: 'u-' + u.usuario, usuario: u.usuario, nombre: u.nombre, email: u.email, rol: u.rol,
       cargo: u.cargo || '', localidadId: u.localidadId ? 'loc-' + u.localidadId : null, activo: u.activo !== false,
@@ -139,6 +145,17 @@
   function localidades(soloActivas) {
     const l = soloActivas ? activos(listaLocalidades, 'activa') : listaLocalidades.slice();
     return l.sort(orden);
+  }
+  /** Opciones para elegir localidad, agrupadas por departamento. */
+  function opcionesLocalidades(soloActivas) {
+    const grupos = new Map();
+    const lista = localidades(soloActivas).sort((a, b) => (a.numeroDepartamento || 999) - (b.numeroDepartamento || 999) || a.orden - b.orden || orden(a, b));
+    for (const l of lista) {
+      const clave = l.departamento ? l.numeroDepartamento + ' - ' + l.departamento : 'Sin departamento';
+      if (!grupos.has(clave)) grupos.set(clave, { grupo: clave, numero: l.numeroDepartamento || 999, opciones: [] });
+      grupos.get(clave).opciones.push({ valor: l.id, texto: l.nombre });
+    }
+    return Array.from(grupos.values()).sort((a, b) => a.numero - b.numero).map(({ grupo, opciones }) => ({ grupo, opciones }));
   }
   function sistemas(soloActivos) {
     return soloActivos ? activos(cat.sistemas) : cat.sistemas.slice();
@@ -1015,7 +1032,7 @@
     // consultas
     usuario, localidad, sistema, subsistema, tipoProblema, criticidad, solucion, ticket,
     nombre, nombreEstado, etiquetaUsuario, esOrmen,
-    usuarios, operadores, localidades, sistemas, subsistemasDe, catalogo,
+    usuarios, operadores, localidades, opcionesLocalidades, sistemas, subsistemasDe, catalogo,
     puedeVerTicket, ticketsVisibles, borradoresDe, ticketPorNumero, ticketParaUsuario, borradorParaUsuario,
     actividadVisible, imagenesVisibles, correosPara,
     grupoSoporte, nombreDestino, recorrido, nombreResponsable,

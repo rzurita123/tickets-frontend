@@ -92,7 +92,7 @@
     // --------------------------------------------------------- Filtros ---
     const ctrl = {};
     ctrl.periodo = ui.select({ id: 'e-periodo', valor: q.periodo, opciones: PERIODOS.map((p) => ({ valor: p.clave, texto: p.texto })) });
-    ctrl.loc = ui.select({ id: 'e-loc', vacio: 'Todas', valor: q.loc, opciones: S.localidades().map((l) => ({ valor: l.id, texto: l.nombre })) });
+    ctrl.loc = ui.select({ id: 'e-loc', vacio: 'Todas las localidades', valor: q.loc, opciones: S.opcionesLocalidades() });
     ctrl.sis = ui.select({ id: 'e-sis', vacio: 'Todos', valor: q.sis, opciones: S.sistemas().map((s) => ({ valor: s.id, texto: s.nombre })) });
     ctrl.sub = h('select', { id: 'e-sub', class: 'control' });
     ctrl.tp = ui.select({ id: 'e-tp', vacio: 'Todos', valor: q.tp, opciones: S.catalogo('tiposProblema').map((x) => ({ valor: x.id, texto: x.nombre })) });
