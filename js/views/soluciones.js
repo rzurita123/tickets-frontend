@@ -403,7 +403,7 @@
       selSub.value = valor && subs.some((x) => x.id === valor) ? valor : '';
     }
     cargarSubs(q.sub);
-    const selLoc = ui.select({ id: 'b-loc', vacio: 'Cualquiera', valor: q.loc, opciones: S.localidades().map((l) => ({ valor: l.id, texto: l.nombre })) });
+    const selLoc = ui.select({ id: 'b-loc', vacio: 'Cualquiera', valor: q.loc, opciones: S.opcionesLocalidades() });
     const resultados = h('div', { class: 'sugerencias' });
     const estado = h('p', { class: 'chico suave', 'aria-live': 'polite' });
 
