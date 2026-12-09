@@ -421,7 +421,7 @@
   }
 
   /** Marca los campos con error y muestra un resumen. */
-  function mostrarErrores(raiz, campos, resumenEn) {
+  function mostrarErrores(raiz, campos, resumenEn, { soloMarca = false } = {}) {
     limpiarErrores(raiz);
     const claves = Object.keys(campos || {});
     if (!claves.length) return;
@@ -431,7 +431,7 @@
       const c = raiz.querySelector('[data-campo="' + k + '"]');
       if (!c) { items.push({ texto: campos[k] }); continue; }
       const e = c.querySelector(':scope > .error-campo');
-      if (e) { U.vaciar(e).append(icono('alerta', 'i-sm'), campos[k]); e.hidden = false; }
+      if (e && !soloMarca) { U.vaciar(e).append(icono('alerta', 'i-sm'), campos[k]); e.hidden = false; }
       const controles = U.$$('.control, input, select, textarea', c).filter((x) => x.type !== 'file');
       controles.forEach((x) => { x.setAttribute('aria-invalid', 'true'); if (x.classList.contains('control')) x.classList.add('invalido'); });
       U.$$('.segmentado, .visibilidad-opciones', c).forEach((x) => x.classList.add('invalido'));
@@ -439,7 +439,7 @@
       if (!primero) primero = foco;
       items.push({ texto: campos[k], etiqueta: textoEtiqueta(c), foco });
     }
-    if (resumenEn && claves.length > 1) {
+    if (!soloMarca && resumenEn && claves.length > 1) {
       const resumen = h('div', { class: 'errores-resumen', tabindex: '-1', role: 'alert' },
         h('strong', null, 'Faltan datos para continuar:'),
         h('ul', null, items.map((it) => h('li', null,
@@ -489,8 +489,7 @@
 
   // ----------------------------------------------------------- Imágenes ---
 
-  const MAX_LADO = 1400;
-  const MAX_BYTES = 10 * 1024 * 1024;
+  const MAX_BYTES = 5 * 1024 * 1024;
 
   function leerComoDataUrl(archivo) {
     return new Promise((resolve, reject) => {
@@ -510,105 +509,18 @@
     });
   }
 
-  /** Achica las imágenes grandes. */
+  /** Valida la imagen y conserva sus dimensiones originales. */
   async function procesarImagen(archivo) {
     if (archivo.size > MAX_BYTES) throw new Error('grande');
     const original = await leerComoDataUrl(archivo);
-    if (archivo.type === 'image/svg+xml' || archivo.type === 'image/gif') {
-      if (archivo.size > 400 * 1024) throw new Error('grande');
-      return original;
-    }
-    const img = await cargarImagen(original);
-    const lado = Math.max(img.naturalWidth, img.naturalHeight) || 1;
-    const escala = Math.min(1, MAX_LADO / lado);
-    if (escala === 1 && archivo.size <= 300 * 1024) return original;
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(img.naturalWidth * escala));
-    canvas.height = Math.max(1, Math.round(img.naturalHeight * escala));
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.84);
+    await cargarImagen(original);
+    return original;
   }
 
   function nombreArchivo(f) {
     if (f.name && !/^image\.(png|jpe?g|gif|webp)$/i.test(f.name)) return f.name;
     const d = new Date();
     return 'imagen-pegada-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg'));
-  }
-
-  /** Zona para adjuntar imágenes. */
-  function selectorImagenes(op) {
-    const opciones = op || {};
-    const max = opciones.max || 6;
-    let lista = (opciones.inicial || []).map((a) => Object.assign({}, a));
-    const input = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
-    const miniaturas = h('div', { class: 'miniaturas' });
-    const zona = h('div', { class: 'zona-imagenes', tabindex: '0', role: 'group', 'aria-label': (opciones.etiqueta || 'Imágenes') + '. Podés pegar una imagen con Control más V.' },
-      icono('imagen'),
-      h('span', { class: 'crecer' }, opciones.texto || 'Arrastrá o pegá imágenes'),
-      h('button', { type: 'button', class: 'btn btn-neutro btn-sm', onClick: () => input.click() }, icono('clip', 'i-sm'), 'Adjuntar imagen'),
-      input,
-      miniaturas);
-
-    function cambio() { if (opciones.alCambiar) opciones.alCambiar(lista.slice()); }
-
-    async function agregarArchivos(archivos) {
-      const arr = Array.from(archivos || []);
-      if (!arr.length) return;
-      const libres = max - lista.length;
-      if (libres <= 0) { toast('Podés adjuntar hasta ' + max + ' imágenes.', { tipo: 'aviso' }); return; }
-      if (arr.length > libres) toast('Se agregan sólo ' + U.plural(libres, 'imagen', 'imágenes') + ' (máximo ' + max + ').', { tipo: 'aviso' });
-      for (const f of arr.slice(0, libres)) {
-        if (!/^image\//.test(f.type)) { toast('«' + f.name + '» no es una imagen.', { tipo: 'error' }); continue; }
-        try {
-          const dataUrl = await procesarImagen(f);
-          lista.push({ id: U.uid('img'), nombre: nombreArchivo(f), dataUrl });
-        } catch (e) {
-          toast(e.message === 'grande' ? '«' + f.name + '» es demasiado grande.' : 'No se pudo leer «' + f.name + '».', { tipo: 'error' });
-        }
-      }
-      pintar();
-      cambio();
-    }
-
-    function pintar() {
-      U.vaciar(miniaturas);
-      lista.forEach((a, i) => miniaturas.append(h('div', { class: 'miniatura' },
-        h('button', { type: 'button', class: 'ver', 'aria-label': 'Ver ' + a.nombre, onClick: () => lightbox(lista, i) }, h('img', { src: a.dataUrl, alt: '' })),
-        h('button', { type: 'button', class: 'quitar', 'aria-label': 'Quitar ' + a.nombre, onClick: () => { lista.splice(i, 1); pintar(); cambio(); zona.focus(); } }, icono('x', 'i-sm')))));
-    }
-
-    const tieneArchivos = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
-    zona.addEventListener('dragover', (e) => { if (tieneArchivos(e)) { e.preventDefault(); zona.classList.add('arrastrando'); } });
-    zona.addEventListener('dragleave', (e) => { if (!zona.contains(e.relatedTarget)) zona.classList.remove('arrastrando'); });
-    zona.addEventListener('drop', (e) => {
-      if (!tieneArchivos(e)) return;
-      e.preventDefault();
-      zona.classList.remove('arrastrando');
-      agregarArchivos(e.dataTransfer.files);
-    });
-    const alPegar = (e) => {
-      const archivos = Array.from((e.clipboardData && e.clipboardData.files) || []).filter((f) => /^image\//.test(f.type));
-      if (!archivos.length) return;
-      const hayTexto = e.clipboardData.types && Array.from(e.clipboardData.types).includes('text/plain');
-      if (!hayTexto) e.preventDefault();
-      agregarArchivos(archivos);
-      toast('Imagen pegada como adjunto.', { tipo: 'aviso', duracion: 2500 });
-    };
-    zona.addEventListener('paste', alPegar);
-    (opciones.pegarEn || []).forEach((el) => el.addEventListener('paste', alPegar));
-    input.addEventListener('change', () => { agregarArchivos(input.files); input.value = ''; });
-    pintar();
-
-    return {
-      el: zona,
-      valor: () => lista.map((a) => Object.assign({}, a)),
-      limpiar() { lista = []; pintar(); },
-      agregarArchivos,
-      get cantidad() { return lista.length; },
-    };
   }
 
   // ----------------------------------------------- Texto con formato ---
@@ -712,7 +624,14 @@
 
     function nodoImagen(a) {
       imagenes.set(a.id, a);
-      return h('img', { src: a.dataUrl, alt: a.nombre || 'Imagen', class: 'img-en-texto', 'data-id': a.id, draggable: 'false' });
+      const abrir = () => lightbox([a], 0);
+      return h('img', {
+        src: a.dataUrl, alt: a.nombre || 'Imagen', class: 'img-en-texto', 'data-id': a.id, draggable: 'false',
+        role: 'button', tabindex: '0', 'aria-label': 'Ver ' + (a.nombre || 'imagen') + ' en tamaño real', onClick: abrir,
+        onKeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); abrir(); }
+        },
+      });
     }
 
     function cargar(texto, adjuntos) {
@@ -828,18 +747,12 @@
       return h('span', { class: 'editor-menu' }, boton, panel);
     }
 
-    const inputArchivo = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
-    inputArchivo.addEventListener('change', () => { const r = rangoActual(); agregarImagenes(inputArchivo.files, r); inputArchivo.value = ''; });
-
     const barra = h('div', { class: 'editor-barra', role: 'toolbar', 'aria-label': 'Formato' + (o.etiqueta ? ' de ' + o.etiqueta.toLowerCase() : '') },
       btnNegrita, btnCursiva,
       h('span', { class: 'editor-sep', 'aria-hidden': 'true' }),
       menuColores('Color del texto', h('span', { class: 'editor-a' }, 'A'), COLORES_TEXTO, 'foreColor'),
       menuColores('Resaltado', icono('editar', 'i-sm'), COLORES_RESALTADO, 'hiliteColor', 'Sin resaltado'),
-      botonBarra(icono('x', 'i-sm'), 'Quitar formato', () => aplicar('removeFormat')),
-      h('span', { class: 'editor-sep', 'aria-hidden': 'true' }),
-      botonBarra(icono('imagen', 'i-sm'), 'Adjuntar imagen', () => inputArchivo.click()),
-      inputArchivo);
+      botonBarra(icono('x', 'i-sm'), 'Quitar formato', () => aplicar('removeFormat')));
 
     area.addEventListener('paste', (e) => {
       const cd = e.clipboardData;
@@ -916,14 +829,66 @@
 
   function lightbox(lista, indice) {
     let i = indice || 0;
-    const img = h('img', { alt: '' });
+    const img = h('img', { alt: '', draggable: 'false' });
+    const visor = h('button', { type: 'button', class: 'lightbox-imagen', 'aria-label': 'Ampliar imagen' }, img);
+    const zoom = h('button', { type: 'button', class: 'btn btn-neutro btn-sm', onClick: () => alternarZoom() }, 'Ampliar');
     const pie = h('p', { class: 'chico suave centrado' });
     const descargar = h('a', { class: 'btn btn-neutro btn-sm', download: 'imagen' }, icono('descargar', 'i-sm'), 'Descargar');
     const anterior = h('button', { type: 'button', class: 'btn btn-neutro btn-sm', onClick: () => mover(-1) }, icono('flechaIzq', 'i-sm'), 'Anterior');
     const siguiente = h('button', { type: 'button', class: 'btn btn-neutro btn-sm', onClick: () => mover(1) }, 'Siguiente', icono('flechaDer', 'i-sm'));
+    let posicion = { x: 0, y: 0 };
+    let arrastre = null;
+    let omitirClic = false;
+    function desplazar(x, y) {
+      const ancho = visor.clientWidth;
+      const alto = visor.clientHeight;
+      const escala = Math.min(ancho / img.naturalWidth, alto / img.naturalHeight);
+      const limiteX = Math.max(0, img.naturalWidth * escala - ancho / 2) || 0;
+      const limiteY = Math.max(0, img.naturalHeight * escala - alto / 2) || 0;
+      posicion = { x: Math.max(-limiteX, Math.min(limiteX, x)), y: Math.max(-limiteY, Math.min(limiteY, y)) };
+      img.style.setProperty('--imagen-x', `${posicion.x}px`);
+      img.style.setProperty('--imagen-y', `${posicion.y}px`);
+    }
+    function ajustarZoom(ampliada, x = 0, y = 0) {
+      visor.classList.toggle('ampliada', ampliada);
+      visor.setAttribute('aria-label', ampliada ? 'Ver imagen completa' : 'Ampliar imagen');
+      desplazar(x, y);
+      zoom.textContent = ampliada ? 'Ver completa' : 'Ampliar';
+    }
+    function alternarZoom(x, y) {
+      ajustarZoom(!visor.classList.contains('ampliada'), x, y);
+    }
+    visor.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      omitirClic = false;
+      if (!visor.classList.contains('ampliada')) return;
+      arrastre = { id: e.pointerId, inicioX: e.clientX, inicioY: e.clientY, ...posicion };
+      visor.setPointerCapture(e.pointerId);
+    });
+    visor.addEventListener('pointermove', (e) => {
+      if (arrastre?.id !== e.pointerId) return;
+      const dx = e.clientX - arrastre.inicioX;
+      const dy = e.clientY - arrastre.inicioY;
+      if (!omitirClic && Math.hypot(dx, dy) < 4) return;
+      omitirClic = true;
+      visor.classList.add('arrastrando');
+      desplazar(arrastre.x + dx, arrastre.y + dy);
+    });
+    visor.addEventListener('lostpointercapture', (e) => {
+      if (arrastre?.id !== e.pointerId) return;
+      arrastre = null;
+      visor.classList.remove('arrastrando');
+    });
+    visor.addEventListener('click', (e) => {
+      if (e.detail && omitirClic) { omitirClic = false; return; }
+      if (!e.detail || visor.classList.contains('ampliada')) { alternarZoom(); return; }
+      const rect = visor.getBoundingClientRect();
+      alternarZoom(rect.left + rect.width / 2 - e.clientX, rect.top + rect.height / 2 - e.clientY);
+    });
     function mostrar() {
       const a = lista[i];
       img.src = a.dataUrl;
+      ajustarZoom(false);
       img.alt = a.nombre || 'Imagen adjunta';
       pie.textContent = [a.nombre, a.origen, lista.length > 1 ? (i + 1) + ' de ' + lista.length : null].filter(Boolean).join(' · ');
       descargar.href = a.dataUrl;
@@ -933,7 +898,8 @@
     function mover(d) { i = (i + d + lista.length) % lista.length; mostrar(); }
     const m = modal({
       titulo: 'Imagen adjunta', tamano: 'ancho', clase: 'lightbox',
-      cuerpo: [img, pie, h('div', { class: 'fila', style: 'justify-content: center' }, anterior, descargar, siguiente)],
+      cuerpo: [visor, pie,
+        h('div', { class: 'fila lightbox-controles' }, anterior, zoom, descargar, siguiente)],
       enfocar: '.modal-cabecera button',
     });
     m.el.addEventListener('keydown', (e) => {
@@ -1042,7 +1008,7 @@
     badgeEstado, pistaEstado, badgeCriticidad, badgeVisibilidad, badgeSolucion, badgeElevado, badgeOrigenSolucion, botonFavorito, duracionTicket, badgePrivado, notaPrivada,
     pendiente, avisoPendiente, aviso, nombreRol, avatar, vacio, tiempo, cabecera,
     campo, grupo, select, segmentado, valorRadio, limpiarErrores, mostrarErrores, entradaPalabras,
-    selectorImagenes, galeria, lightbox, editorTexto, textoConImagenes,
+    galeria, lightbox, editorTexto, textoConImagenes,
     clasificacion, tarjetaSugerencia, modalSugerencia,
     paginador, celda,
   };

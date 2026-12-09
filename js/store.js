@@ -501,10 +501,11 @@
     return ev;
   }
 
-  /** Comentario público o privado; también en tickets cerrados. */
+  /** Agrega un comentario público o privado a un ticket activo. */
   function comentar(ticketId, u, datos) {
     const t = ticket(ticketId);
     exigir(t && t.estado !== 'BORRADOR' && puedeVerTicket(t, u), 'El ticket no existe o no tenés acceso.');
+    exigir(t.estado !== 'CERRADO', 'El ticket está cerrado. Reabrilo para agregar comentarios o adjuntos.');
     const campos = {};
     const texto = limpio(datos.texto);
     if (!texto) campos.texto = 'Escribí el comentario.';

@@ -159,7 +159,7 @@
               h('span', { class: 'chico suave' }, quien),
               esCliente ? null : ui.badgeVisibilidad(ev.visibilidad),
               h('span', { class: 'cuando' }, ui.tiempo(ev.fecha))),
-            h('div', { class: 'burbuja' }, h('div', { class: 'cuerpo' }, ev.texto), ui.galeria(ev.adjuntos))));
+            h('div', { class: 'burbuja' }, ui.textoConImagenes(ev.texto, ev.adjuntos))));
       }
       const fuerte = h('strong', null, nombreAutor);
       let ic = 'circulo';
@@ -213,15 +213,18 @@
 
     // Para responder o comentar
     function composer() {
-      const texto = h('textarea', { id: 'composer-texto', class: 'control', rows: '3', placeholder: esOrmen ? 'Acción realizada o respuesta para la localidad…' : 'Tu mensaje para Mesa de ayuda…' });
-      const imgs = ui.selectorImagenes({ pegarEn: [texto], max: 4, etiqueta: 'Imágenes del comentario' });
+      const etiqueta = esOrmen ? 'Agregar comentario' : 'Responder';
+      const editor = ui.editorTexto({
+        id: 'composer-texto', filas: 3, etiqueta,
+        placeholder: 'Escribí tu mensaje. Podés pegar o arrastrar imágenes acá.',
+      });
       const form = h('form', { class: 'composer', novalidate: true },
-        ui.campo({ nombre: 'texto', id: 'composer-texto', etiqueta: esOrmen ? 'Agregar comentario' : 'Responder', control: texto }),
-        imgs.el,
+        ui.campo({ nombre: 'texto', id: 'composer-texto', etiqueta, control: editor.el }),
         h('div', { class: 'fila-entre' },
           esOrmen ? ui.grupo({ nombre: 'visibilidad', etiqueta: '¿Quién lo ve?', requerido: true, control: opcionesVisibilidad('visibilidad') }) : h('span'),
           h('button', { type: 'submit', class: 'btn btn-primario' }, ui.icono('enviar', 'i-sm'), esOrmen ? 'Comentar' : 'Enviar')));
-      form.addEventListener('input', () => ctx.marcarSucio(!!texto.value.trim()));
+      editor.area.setAttribute('aria-describedby', 'composer-texto-error');
+      form.addEventListener('input', () => ctx.marcarSucio(!!editor.valor().texto.trim()));
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const boton = form.querySelector('button[type="submit"]');
@@ -229,7 +232,7 @@
         const visibilidad = esOrmen ? ui.valorRadio(form, 'visibilidad') : 'PUBLICO';
         boton.disabled = true;
         try {
-          await S.comentar(t.id, u, { texto: texto.value, visibilidad, adjuntos: imgs.valor() });
+          await S.comentar(t.id, u, { ...editor.valor(), visibilidad });
         } catch (err) {
           if (err.campos) ui.mostrarErrores(form, err.campos);
           else ui.mostrarError(err);
@@ -246,7 +249,7 @@
 
     const cardActividad = h('section', { class: 'hoja-seccion', 'aria-labelledby': 'sec-act' },
       h('div', { class: 'card-titulo' }, h('h2', { id: 'sec-act' }, 'Actividad')),
-      pestanas, listaAct, composer());
+      pestanas, listaAct, activo ? composer() : null);
 
     // ------------------------------------------------------------ Ventanas ---
     function abrirElevar() {

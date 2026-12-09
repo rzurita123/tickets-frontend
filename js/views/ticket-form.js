@@ -16,14 +16,14 @@
     const pre = op.prefill || {}; // datos que llegan desde la búsqueda de soluciones
     // ORMEN elige Cerrado o Pendiente; el del cliente queda Abierto.
     const esCliente = u.rol === 'CLIENTE';
-    let modo = b || esCliente || op.modoInicial === 'nuevo' ? 'nuevo' : 'resuelto';
+    let modo = !b && !esCliente && op.modoInicial === 'resuelto' ? 'resuelto' : 'nuevo';
     let solucionCatalogoId = null;
     let ticketOrigen = null; // número del ticket del que se copió la solución (sólo informativo)
     const marcar = () => ctx.marcarSucio(true);
 
     // ------------------------------------------------------- Controles ---
     const selLocalidad = eligeLocalidad
-      ? ui.select({ id: 't-localidad', vacio: 'Elegí la localidad', valor: b ? b.localidadId : pre.localidadId || '', opciones: S.localidades(true).map((l) => ({ valor: l.id, texto: l.nombre })) })
+      ? ui.select({ id: 't-localidad', vacio: 'Elegí la localidad del cliente', valor: b ? b.localidadId : pre.localidadId || '', opciones: S.localidades(true).map((l) => ({ valor: l.id, texto: l.nombre })) })
       : h('input', { id: 't-localidad', class: 'control', type: 'text', readonly: true, value: S.nombre('localidades', u.localidadId) });
     const selSistema = ui.select({ id: 't-sistema', vacio: 'Elegí el sistema o servicio', valor: b ? b.sistemaId : pre.sistemaId || '', opciones: S.sistemas(true).map((s) => ({ valor: s.id, texto: s.nombre })) });
     const selSub = h('select', { id: 't-subsistema', class: 'control' });
@@ -38,12 +38,19 @@
     cargarSubsistemas(b ? b.subsistemaId : pre.subsistemaId || '');
     selSistema.addEventListener('change', () => cargarSubsistemas(''));
 
-    const segCri = ui.segmentado({ nombre: 'criticidad', valor: b ? b.criticidadId : '', opciones: S.catalogo('criticidades', true).map((c) => ({ valor: c.id, texto: c.nombre, punto: c.clase })) });
+    const ordenCriticidad = { 'cri-alta': 1, 'cri-media': 2, 'cri-baja': 3 };
+    const criticidades = S.catalogo('criticidades', true)
+      .sort((a, b) => (ordenCriticidad[a.id] ?? 4) - (ordenCriticidad[b.id] ?? 4));
+    const segCri = ui.segmentado({
+      nombre: 'criticidad', valor: b?.criticidadId ?? '',
+      opciones: criticidades.map((c) => ({ valor: c.id, texto: c.nombre, punto: ordenCriticidad[c.id] ? c.id : c.clase })),
+    });
     const selTipoProblema = esOperador ? ui.select({ id: 't-tipo-problema', valor: (b && b.tipoProblemaId) || 'tp-nodef', opciones: S.catalogo('tiposProblema', true).map((x) => ({ valor: x.id, texto: x.nombre })) }) : null;
     const inTitulo = h('input', { id: 't-titulo', class: 'control', type: 'text', maxlength: '120', autocomplete: 'off', value: b ? b.titulo : pre.titulo || '', placeholder: 'Por ejemplo: la impresora de la terminal no imprime' });
+    const etiquetaDescripcion = b && esOperador ? 'Anotaciones del incidente' : 'Descripción';
     // Las imágenes se pegan dentro del texto.
     const editorDesc = ui.editorTexto({
-      id: 't-descripcion', filas: 6, etiqueta: 'Descripción del problema',
+      id: 't-descripcion', filas: 6, etiqueta: etiquetaDescripcion,
       valor: b ? b.descripcion : pre.descripcion || '', adjuntos: b ? b.adjuntos : [],
       placeholder: (esOperador ? 'Qué cuenta la agencia: qué pasa, desde cuándo, qué mensaje aparece…' : 'Contanos qué pasa, desde cuándo y qué mensaje aparece en pantalla.') + ' Podés pegar capturas acá mismo.',
     });
@@ -64,7 +71,6 @@
     }
     pintarBasadaEn();
 
-    const resumen = h('div', { class: 'resumen-formulario' });
     const tituloPagina = h('h1', { id: 'titulo-pagina', tabindex: '-1', class: 'sr-only' });
 
     // ------------------------------------------------------- Secciones ---
@@ -99,8 +105,9 @@
 
     const opcionesDatos = h('div', { class: 'datos-opciones' },
       h('fieldset', { class: ['campo', 'criticidad-inline'], dataset: { campo: 'criticidadId' }, 'aria-describedby': 'criticidadId-error' },
-        h('legend', { class: 'sr-only' }, 'Criticidad'),
-        h('span', { id: 'criticidad-info', class: 'info-control', title: 'Alta: impacto crítico. Media: afecta parte del servicio. Baja: inconveniente menor.', 'aria-label': 'Información sobre criticidad' }, ui.icono('info', 'i-sm')),
+        h('legend', null,
+          h('span', { id: 'criticidad-info', class: 'info-control', title: 'Alta: impacto crítico. Media: afecta parte del servicio. Baja: inconveniente menor.', 'aria-label': 'Información sobre criticidad' }, ui.icono('info', 'i-sm')),
+          'Criticidad'),
         segCri,
         h('div', { class: 'error-campo', id: 'criticidadId-error', hidden: true })));
 
@@ -108,7 +115,7 @@
       h('h2', { id: 'sec-datos' }, 'Datos del ticket'),
       h('div', { class: 'datos-layout' },
         h('div', { class: 'datos-campos' },
-          ui.campo({ nombre: 'localidadId', id: 't-localidad', etiqueta: 'Localidad', requerido: eligeLocalidad, control: selLocalidad }),
+          ui.campo({ nombre: 'localidadId', id: 't-localidad', etiqueta: eligeLocalidad ? 'Localidad del cliente' : 'Localidad', requerido: eligeLocalidad, control: selLocalidad }),
           ui.campo({ nombre: 'sistemaId', id: 't-sistema', etiqueta: 'Sistema o servicio afectado', requerido: true, control: selSistema }),
           ui.campo({ nombre: 'subsistemaId', id: 't-subsistema', etiqueta: 'Subsistema', opcional: true, control: selSub }),
           esOperador ? ui.campo({ nombre: 'tipoProblemaId', id: 't-tipo-problema', etiqueta: 'Tipo de problema', opcional: true, control: selTipoProblema }) : h('div')),
@@ -117,13 +124,13 @@
     const cardProblema = h('section', { class: 'hoja-seccion pila', 'aria-labelledby': 'sec-problema' },
       h('div', { class: 'cabecera-problema' },
         h('h2', { id: 'sec-problema' }, 'Problema'),
-        esCliente ? null : h('label', { class: 'check check-privado compacto', for: 't-privado', title: 'Candado cerrado: ticket privado. Candado abierto: ticket público.' },
+        esCliente ? null : h('label', { class: 'check check-privado compacto', for: 't-privado', title: 'Marcá esta opción para que sólo ORMEN vea el ticket.' },
           chkPrivado,
           h('span', { class: 'sr-only' }, 'Ticket privado'),
           iconoPrivado,
           h('span', { class: 'info-control', 'aria-hidden': 'true' }, ui.icono('info', 'i-sm')))),
       ui.campo({ nombre: 'titulo', id: 't-titulo', etiqueta: 'Título', requerido: true, control: inTitulo }),
-      ui.campo({ nombre: 'descripcion', id: 't-descripcion', etiqueta: 'Descripción', requerido: true, control: inDesc }),
+      ui.campo({ nombre: 'descripcion', id: 't-descripcion', etiqueta: etiquetaDescripcion, requerido: true, control: inDesc }),
       basadaEn);
 
     const btnCrear = h('button', { type: 'submit', class: 'btn btn-primario btn-lg' });
@@ -138,12 +145,24 @@
     // Orden: datos del ticket, problema y modo de registro.
     const hojaForm = h('div', { class: 'hoja' }, cardDatos, cardProblema, segModo, acciones);
     const form = h('form', { class: 'pila-lg', novalidate: true, 'aria-labelledby': 'titulo-pagina' },
-      resumen, hojaForm);
+      hojaForm);
+    const marcarErrores = (errores) => ui.mostrarErrores(form, errores, null, { soloMarca: true });
     // Elegir Cerrado o Pendiente no cuenta como un cambio sin guardar.
-    const marcarSalvoModo = (e) => { if (e.target.name !== 'modo') marcar(); };
+    const marcarSalvoModo = (e) => {
+      if (e.target.name === 'modo') return;
+      marcar();
+      if (!form.querySelector('[aria-invalid="true"]')) return;
+      const errores = S.validarTicket(leer(), u);
+      form.querySelectorAll('[data-campo]').forEach((campo) => {
+        if (!errores[campo.dataset.campo]) ui.limpiarErrores(campo);
+      });
+    };
     form.addEventListener('input', marcarSalvoModo);
     form.addEventListener('change', marcarSalvoModo);
-    form.addEventListener('submit', (e) => { e.preventDefault(); crear(); });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await crear();
+    });
 
     // ----------------------------------------------------- Sugerencias ---
     const listaSug = h('div', { class: 'sugerencias lista-scroll' });
@@ -201,11 +220,10 @@
         lateral.hidden = !elegido;
         columnas.className = elegido ? 'dos-columnas-anchas' : 'columna-unica';
       }
-      if (btnBorrador) btnBorrador.hidden = modo === 'resuelto';
       U.vaciar(btnCrear).append(ui.icono(modo === 'resuelto' ? 'checkCirculo' : 'enviar', 'i-sm'), modo === 'resuelto' ? 'Crear ticket cerrado' : 'Crear ticket');
       tituloPagina.textContent = b ? 'Continuar borrador' : 'Crear ticket';
       ctx.titulo(tituloPagina.textContent);
-      if (!b && !esCliente) App.router.actualizarQuery(modo === 'nuevo' ? { modo: 'pendiente' } : {});
+      if (!b && !esCliente) App.router.actualizarQuery(modo === 'resuelto' ? { modo: 'resuelto' } : {});
     }
 
     // ----------------------------------------------------------- Acciones ---
@@ -227,30 +245,27 @@
 
     async function crear() {
       if (btnCrear.disabled) return;
-      const opciones = { borradorId: b ? b.id : null, privado: !!(chkPrivado && chkPrivado.checked) };
-      if (modo === 'resuelto') {
-        Object.assign(opciones, {
-          registroDirecto: true,
-          solucionCatalogoId,
-        });
-      }
-      const datos = leer();
-      if (App.api.activa) {
+      try {
+        const opciones = {
+          borradorId: b ? b.id : null,
+          privado: !!chkPrivado?.checked,
+          registroDirecto: modo === 'resuelto',
+          solucionCatalogoId: modo === 'resuelto' ? solucionCatalogoId : null,
+        };
+        const datos = leer();
         ui.limpiarErrores(form);
         const errores = S.validarTicket(datos, u);
         if (Object.keys(errores).length) {
-          ui.mostrarErrores(form, errores, resumen);
+          marcarErrores(errores);
           return;
         }
-      }
-      bloquearGuardado(true);
-      try {
+        bloquearGuardado(true);
         const t = await S.crearTicket(datos, u, opciones);
         ctx.marcarSucio(false);
         ui.toast(modo === 'resuelto' ? 'Ticket #' + t.numero + ' registrado como cerrado.' : 'Ticket #' + t.numero + ' creado.' + (esOperador ? ' Queda pendiente, sin asignar.' : ''));
         App.router.ir('/tickets/' + t.numero);
       } catch (e) {
-        if (e.campos) ui.mostrarErrores(form, e.campos, resumen);
+        if (e.campos) marcarErrores(e.campos);
         else ui.mostrarError(e);
       } finally {
         bloquearGuardado(false);
@@ -268,7 +283,7 @@
         if (!b) App.router.ir('/borradores/' + nuevo.id, { reemplazar: true });
         else ctx.refrescar();
       } catch (e) {
-        if (e.campos) ui.mostrarErrores(form, e.campos, resumen);
+        if (e.campos) marcarErrores(e.campos);
         else ui.mostrarError(e);
       } finally {
         bloquearGuardado(false);
@@ -331,8 +346,7 @@
     const S = App.store;
     const q = ctx.query;
     const pre = { titulo: q.titulo || '', descripcion: q.descripcion || '', sistemaId: q.sis || '', subsistemaId: q.sub || '', localidadId: q.loc || '' };
-    // Sin modo en la dirección, ORMEN arranca en Cerrado.
-    let modoInicial = q.modo === 'pendiente' ? 'nuevo' : 'resuelto';
+    let modoInicial = q.modo === 'resuelto' ? 'resuelto' : 'nuevo';
     if (q.usar && S.esOrmen(ctx.usuario)) {
       const i = q.usar.indexOf(':');
       const tipo = q.usar.slice(0, i);

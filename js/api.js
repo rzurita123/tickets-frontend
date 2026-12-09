@@ -23,6 +23,9 @@
       const problema = await respuesta.json().catch(() => null);
       const error = new Error(problema?.title || 'La API respondió con HTTP ' + respuesta.status + '.');
       error.estado = respuesta.status;
+      if (problema?.errors) {
+        error.campos = Object.fromEntries(Object.entries(problema.errors).map(([campo, mensajes]) => [campo, mensajes[0]]));
+      }
       throw error;
     }
     return respuesta.status === 204 ? null : respuesta.json();
@@ -129,9 +132,14 @@
   const accion = (id, ruta, datos = {}, metodo = 'POST') => guardarTicket('/' + id + '/' + ruta, datos, metodo);
 
   if (activa) Object.assign(App.store, {
-    crearTicket: (d, _usuario, opciones) => guardarTicket('', {
-      ...datosTicket(d), ...opciones, registroDirecto: !!opciones.registroDirecto,
+    crearTicket: (d, _usuario, opciones = {}) => guardarTicket('', {
+      ...datosTicket(d),
       borradorId: opciones.borradorId == null ? null : Number(opciones.borradorId),
+      registroDirecto: !!opciones.registroDirecto,
+      privado: !!opciones.privado,
+      solucionTexto: opciones.solucionTexto ?? null,
+      solucionCatalogoId: opciones.solucionCatalogoId ?? null,
+      solucionAdjuntos: opciones.solucionAdjuntos ?? [],
     }),
     guardarBorrador: (d, _usuario, id) => id == null
       ? guardarTicket('/borradores', datosTicket(d))
