@@ -37,7 +37,14 @@
     const esCliente = u.rol === 'CLIENTE';
     const loc = esCliente ? S.nombre('localidades', u.localidadId) : null;
     const q = Object.assign({}, DEFECTOS, ctx.query);
-    if (!ESTADOS_FILTRO.some((e) => e.clave === q.estado)) q.estado = DEFECTOS.estado;
+    const estadosFiltro = u.rol === 'OPERADOR'
+      ? ['ABIERTO', 'EN_PROCESO', 'CERRADO', 'BLOQUEADO', 'todos'].map((clave) => {
+        const filtro = ESTADOS_FILTRO.find((e) => e.clave === clave);
+        return clave === 'EN_PROCESO' ? { ...filtro, texto: 'En curso' } : filtro;
+      })
+      : ESTADOS_FILTRO;
+    if (u.rol === 'OPERADOR' && q.estado === 'en-curso') q.estado = 'EN_PROCESO';
+    if (!estadosFiltro.some((e) => e.clave === q.estado)) q.estado = DEFECTOS.estado;
     if (!C.ORDENES[q.orden]) q.orden = DEFECTOS.orden;
     if (!TAMANOS_PAGINA.includes(q.cantidad)) q.cantidad = DEFECTOS.cantidad;
     ['desde', 'hasta'].forEach((k) => { if (q[k] && !FECHA.test(q[k])) q[k] = ''; });
@@ -116,7 +123,7 @@
 
     function pintarChips() {
       U.vaciar(chips);
-      ESTADOS_FILTRO.forEach((e) => {
+      estadosFiltro.forEach((e) => {
         chips.append(h('button', { type: 'button', 'aria-pressed': String(q.estado === e.clave), dataset: { tono: e.tono || null }, onClick: () => cambiar('estado', e.clave) },
           h('span', null, e.texto), h('span', { class: 'cuenta' }, U.formatoNumero(conteos[e.clave] || 0))));
       });
