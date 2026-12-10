@@ -235,16 +235,6 @@
     return h('span', { class: 'badge rechazada' }, icono('xCirculo', 'i-sm'), 'Rechazada');
   }
 
-  /** Atributo "Elevado a …" de un ticket. */
-  function badgeElevado(t, alClic) {
-    if (!t.elevadoA) return null;
-    const destino = App.store.nombreDestino(t.elevadoA);
-    const contenido = icono('elevar', 'i-sm');
-    return alClic
-      ? h('button', { type: 'button', class: 'badge elevado', title: 'Elevado a ' + destino, 'aria-label': 'Elevado a ' + destino + '. Ver recorrido del ticket', onClick: alClic }, contenido)
-      : h('span', { class: 'badge elevado', title: 'Elevado a ' + destino, 'aria-label': 'Elevado a ' + destino }, contenido);
-  }
-
   /** Estrella de favorito. */
   function botonFavorito(tipo, id, op) {
     const o = op || {};
@@ -1006,7 +996,7 @@
 
   App.ui = {
     ICONOS, icono, toast, mostrarError, modal, cerrarModales, confirmar,
-    badgeEstado, pistaEstado, badgeCriticidad, badgeVisibilidad, badgeSolucion, badgeElevado, badgeOrigenSolucion, botonFavorito, duracionTicket, badgePrivado, notaPrivada,
+    badgeEstado, pistaEstado, badgeCriticidad, badgeVisibilidad, badgeSolucion, badgeOrigenSolucion, botonFavorito, duracionTicket, badgePrivado, notaPrivada,
     pendiente, avisoPendiente, aviso, nombreRol, avatar, vacio, tiempo, cabecera,
     campo, grupo, select, segmentado, valorRadio, limpiarErrores, mostrarErrores, entradaPalabras,
     galeria, lightbox, editorTexto, textoConImagenes,

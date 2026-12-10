@@ -331,7 +331,7 @@
 
   /** Propone la resolución de un ticket cerrado; sin imágenes, la Api copia las de la resolución. */
   async function crearPropuesta(t, propuesta, solucionTexto, adjuntos) {
-    const s = await pedirApi((tk) => App.api.post('/api/soluciones/propuestas', {
+    const s = await enviar((tk) => App.api.post('/api/soluciones/propuestas', {
       ticketId: idApi(t.id), titulo: limpio(propuesta.titulo), descripcion: limpio(solucionTexto),
       palabrasClave: normalizarPalabras(propuesta.palabrasClave), adjuntos: adjuntos ? imagenes(adjuntos) : null,
     }, tk));
@@ -425,6 +425,12 @@
       } : null,
       actividad: (x.actividad || []).map(eventoDesdeApi),
     };
+    return agregarPropuestas(t);
+  }
+
+  /** Suma al historial las propuestas de solución que salieron del ticket. */
+  function agregarPropuestas(t) {
+    t.actividad = t.actividad.filter((ev) => ev.tipo !== 'propuesta');
     for (const s of listaSoluciones) {
       if (s.ticketOrigenId === t.id) t.actividad.push({ id: 'a-' + s.id, tipo: 'propuesta', fecha: s.creadaEn, autorId: s.creadaPorId, solucionId: s.id });
     }
@@ -454,15 +460,18 @@
   let enviando = 0;
   let envios = 0;
 
-  async function pedirTicket(metodo, ruta, cuerpo) {
+  async function enviar(fn) {
     enviando++;
     envios++;
     try {
-      return await pedirApi((tk) => (metodo === 'del' ? App.api.del('/api/tickets' + ruta, tk) : App.api[metodo]('/api/tickets' + ruta, cuerpo || {}, tk)));
+      return await pedirApi(fn);
     } finally {
       enviando--;
     }
   }
+
+  const pedirTicket = (metodo, ruta, cuerpo) =>
+    enviar((tk) => (metodo === 'del' ? App.api.del('/api/tickets' + ruta, tk) : App.api[metodo]('/api/tickets' + ruta, cuerpo || {}, tk)));
 
   /** Avisa a la pantalla que cambiaron los datos. */
   function asentar() {
@@ -485,6 +494,27 @@
     const nuevos = lista.map(ticketDesdeApi);
     if (firma(nuevos) === firma(listaTickets)) return false;
     listaTickets = nuevos;
+    emitir({ externo: true });
+    return true;
+  }
+
+  /** Vuelve a pedir las soluciones (sólo ORMEN); devuelve si hubo cambios. */
+  async function actualizarSoluciones() {
+    if (!esOrmen(App.auth.usuarioActual())) return false;
+    const token = App.auth.token();
+    let lista;
+    let previos;
+    do {
+      while (enviando) await new Promise((listo) => setTimeout(listo, 150));
+      previos = envios;
+      lista = await App.api.get('/api/soluciones', token);
+    } while (previos !== envios);
+    if (token !== App.auth.token()) return false; // cambió la sesión
+    const firma = (l) => l.map((s) => s.id + ':' + s.estado + ':' + s.actualizadaEn).sort().join('|');
+    const nuevas = lista.map(solucionDesdeApi);
+    if (firma(nuevas) === firma(listaSoluciones)) return false;
+    listaSoluciones = nuevas;
+    listaTickets.forEach(agregarPropuestas);
     emitir({ externo: true });
     return true;
   }
@@ -949,7 +979,7 @@
     const existente = id ? solucion(id) : null;
     exigir(!id || existente, 'La solución no existe.');
     exigir(!existente || u.rol === 'ADMINISTRADOR', 'Sólo un administrador puede modificar soluciones reutilizables.');
-    const s = guardarSolucionLocal(await pedirApi((tk) => (existente
+    const s = guardarSolucionLocal(await enviar((tk) => (existente
       ? App.api.put('/api/soluciones/' + encodeURIComponent(id), cuerpoSolucion(datos), tk)
       : App.api.post('/api/soluciones', cuerpoSolucion(datos), tk))));
     asentar();
@@ -967,7 +997,7 @@
       if (Object.keys(e).length) throw errorDeCampos(e);
     }
     const ruta = '/api/soluciones/' + encodeURIComponent(id) + (aprobar ? '/aprobar' : '/rechazar');
-    const r = guardarSolucionLocal(await pedirApi((tk) => App.api.post(ruta, aprobar ? (cambios ? cuerpoSolucion(cambios) : undefined) : { motivo: limpio(motivo) }, tk)));
+    const r = guardarSolucionLocal(await enviar((tk) => App.api.post(ruta, aprobar ? (cambios ? cuerpoSolucion(cambios) : undefined) : { motivo: limpio(motivo) }, tk)));
     asentar();
     return r;
   }
@@ -1047,7 +1077,7 @@
 
   App.store = {
     ErrorDemo,
-    cargar, vaciar, actualizarTickets, actualizarCorreos, actualizarAuditoria, alCambiar, avisarAccesoDenegado,
+    cargar, vaciar, actualizarTickets, actualizarSoluciones, actualizarCorreos, actualizarAuditoria, alCambiar, avisarAccesoDenegado,
     get datos() { return { tickets: listaTickets, soluciones: listaSoluciones, parametros, auditoria: listaAuditoria, correos: listaCorreos }; },
     // consultas
     usuario, localidad, sistema, subsistema, tipoProblema, criticidad, solucion, ticket,

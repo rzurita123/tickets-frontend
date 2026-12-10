@@ -62,7 +62,9 @@
 
     // Trae los cambios de otros usuarios.
     setInterval(() => {
-      if (App.auth.usuarioActual() && !document.hidden) App.store.actualizarTickets().catch(() => {});
+      if (!App.auth.usuarioActual() || document.hidden) return;
+      App.store.actualizarTickets().catch(() => {});
+      App.store.actualizarSoluciones().catch(() => {});
     }, 30000);
 
   }

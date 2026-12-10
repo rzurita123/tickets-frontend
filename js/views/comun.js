@@ -40,7 +40,7 @@
     const sol = u && u.rol !== 'CLIENTE' ? S.solucionOriginadaPor(t) : null;
     return [
       t.privado ? [' · ', h('span', { class: 'marca-fila priv', title: 'Sólo lo ve ORMEN' }, ui.icono('candado', 'i-sm'), 'Privado')] : null,
-      t.elevadoA ? [' · ', h('span', { class: 'marca-fila elev', title: 'Elevado a ' + S.nombreDestino(t.elevadoA), 'aria-label': 'Elevado a ' + S.nombreDestino(t.elevadoA) }, ui.icono('elevar', 'i-sm'))] : null,
+      t.elevadoA ? [' · ', h('span', { class: 'marca-fila elev' }, ui.icono('elevar', 'i-sm'), (t.estado === 'CERRADO' ? 'Se elevó a ' : 'Elevado a ') + S.nombreDestino(t.elevadoA))] : null,
       sol ? [' · ', h('span', { class: 'marca-fila sol', title: '«' + sol.titulo + '»' }, ui.icono('libro', 'i-sm'), 'Originó una solución reutilizable')] : null,
     ];
   }

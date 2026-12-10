@@ -1,4 +1,4 @@
-/* Actualización en tiempo real (RF8): la Api avisa por SignalR que cambiaron los tickets. */
+/* Actualización en tiempo real (RF8): la Api avisa por SignalR que cambiaron los tickets o las soluciones. */
 (function (App) {
   'use strict';
 
@@ -6,19 +6,28 @@
 
   let conexion = null;
   let reintento = null;
-  let refrescando = false;
-  let pendiente = false;
+  /** Vuelve a pedir una lista; los avisos que llegan mientras tanto se juntan en una sola consulta. */
+  function agrupar(pedir) {
+    let refrescando = false;
+    let pendiente = false;
+    return async function () {
+      pendiente = true;
+      if (refrescando) return;
+      refrescando = true;
+      while (pendiente && App.auth.usuarioActual()) {
+        pendiente = false;
+        await pedir().catch(() => {});
+      }
+      refrescando = false;
+    };
+  }
 
-  /** Vuelve a pedir los tickets; los avisos que llegan mientras tanto se juntan en una sola consulta. */
-  async function refrescar() {
-    pendiente = true;
-    if (refrescando) return;
-    refrescando = true;
-    while (pendiente && App.auth.usuarioActual()) {
-      pendiente = false;
-      await App.store.actualizarTickets().catch(() => {});
-    }
-    refrescando = false;
+  const refrescarTickets = agrupar(() => App.store.actualizarTickets());
+  const refrescarSoluciones = agrupar(() => App.store.actualizarSoluciones());
+
+  function refrescar() {
+    refrescarTickets();
+    refrescarSoluciones();
   }
 
   async function iniciar(c) {
@@ -43,7 +52,8 @@
       .withAutomaticReconnect()
       .configureLogging(window.signalR.LogLevel.Warning)
       .build();
-    c.on('ticketsCambiaron', refrescar);
+    c.on('ticketsCambiaron', refrescarTickets);
+    c.on('solucionesCambiaron', refrescarSoluciones);
     c.onreconnected(refrescar);
     c.onclose(() => { if (c === conexion) reintentar(c); });
     conexion = c;
