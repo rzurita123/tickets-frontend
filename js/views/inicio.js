@@ -86,8 +86,8 @@
     }
 
     const bloqueEnCurso = h('section', { class: 'card inicio-cliente-bloque inicio-cliente-mitad' },
-      h('div', { class: 'card-titulo' }, h('h2', null, 'En curso'), h('span', { class: 'cuenta-titulo' }, U.formatoNumero(enCurso.length))),
-      lista('curso', enCurso, 'No hay tickets en curso'));
+      h('div', { class: 'card-titulo' }, h('h2', null, 'Activos'), h('span', { class: 'cuenta-titulo' }, U.formatoNumero(enCurso.length))),
+      lista('curso', enCurso, 'No hay tickets activos'));
     const bloqueEsperan = h('section', { class: 'card inicio-cliente-bloque inicio-cliente-mitad' },
       h('div', { class: 'card-titulo' }, h('h2', null, 'Esperan tu respuesta'), h('span', { class: 'cuenta-titulo' }, U.formatoNumero(bloqueados.length))),
       lista('bloqueados', bloqueados, 'Ningún ticket espera tu respuesta'));
@@ -140,10 +140,10 @@
     return h('div', { class: 'pila-lg' },
       App.ui.cabecera({ titulo: 'Estadísticas de ' + loc }),
       h('div', { class: 'mosaicos' },
-        C.mosaico({ etiqueta: 'En curso', icono: 'reloj', valor: enCurso.length, tono: 'dorado', detalle: bloqueados.length ? U.plural(bloqueados.length, 'espera tu respuesta', 'esperan tu respuesta') : 'Ninguno espera tu respuesta', href: '#/' }),
+        C.mosaico({ etiqueta: 'Activos', icono: 'reloj', valor: enCurso.length, tono: 'dorado', detalle: bloqueados.length ? U.plural(bloqueados.length, 'espera tu respuesta', 'esperan tu respuesta') : 'Ninguno espera tu respuesta', href: '#/' }),
         C.mosaico({ etiqueta: 'Cerrados en 30 días', icono: 'check', valor: cerrados30, tono: 'verde', href: '#/?vista=cerrados' }),
         C.mosaico({ etiqueta: 'Resolución promedio', icono: 'historial', valor: resueltos90.length ? U.duracionCorta(promedio) : '—', detalle: 'Últimos 90 días · ' + U.plural(resueltos90.length, 'ticket', 'tickets') }),
-        C.mosaico({ etiqueta: 'Abierto hace más tiempo', icono: 'bandeja', valor: masAntiguo ? U.duracionCorta(S.duracionTicket(masAntiguo)) : '—', detalle: masAntiguo ? '#' + masAntiguo.numero + ' · ' + U.truncar(masAntiguo.titulo, 34) : 'No hay tickets en curso', href: masAntiguo ? '#/tickets/' + masAntiguo.numero : null })),
+        C.mosaico({ etiqueta: 'Abierto hace más tiempo', icono: 'bandeja', valor: masAntiguo ? U.duracionCorta(S.duracionTicket(masAntiguo)) : '—', detalle: masAntiguo ? '#' + masAntiguo.numero + ' · ' + U.truncar(masAntiguo.titulo, 34) : 'No hay tickets activos', href: masAntiguo ? '#/tickets/' + masAntiguo.numero : null })),
       h('div', { class: 'grid-2' },
         App.charts.tarjeta({
           titulo: 'Tickets registrados por mes',
@@ -244,7 +244,7 @@
             caption: 'Tickets abiertos: nadie de Mesa de ayuda los tomó',
             accion: (t) => h('button', { type: 'button', class: 'btn btn-secundario btn-sm', onClick: () => tomar(t) }, ui.icono('asignar', 'i-sm'), 'Tomar'),
           }), pag.control, pie(pendientes.length, '#/tickets?estado=ABIERTO')]; })()
-          : ui.vacio({ icono: 'checkCirculo', titulo: 'No hay tickets abiertos', texto: 'Todos los tickets en curso ya los tomó alguien de Mesa de ayuda.' })),
+          : ui.vacio({ icono: 'checkCirculo', titulo: 'No hay tickets abiertos', texto: 'Todos los tickets activos ya los tomó alguien de Mesa de ayuda.' })),
       },
       Object.assign({}, pestanaBorradores(borradores, true), {
         texto: 'Borradores',
@@ -336,7 +336,7 @@
         mosaico({ etiqueta: 'Por aprobar', icono: 'libro', valor: porAprobar.length, tono: 'tinta', href: '#/soluciones?estado=PENDIENTE' }),
         mosaico({ etiqueta: 'Registrados en 30 días', icono: 'ticket', valor: ultimos30.length, href: '#/estadisticas?periodo=30d' }),
         mosaico({ etiqueta: 'Cerrados en 30 días', icono: 'check', valor: cerrados30, tono: 'verde', href: '#/tickets?estado=CERRADO' }),
-        mosaico({ etiqueta: 'En curso', icono: 'reloj', valor: enCurso.length, tono: 'dorado', href: '#/tickets?estado=en-curso' }),
+        mosaico({ etiqueta: 'Activos', icono: 'reloj', valor: enCurso.length, tono: 'dorado', href: '#/tickets?estado=en-curso' }),
         mosaico({ etiqueta: 'Abiertos', icono: 'bandeja', valor: sinAsignar, tono: 'gris', href: '#/tickets?estado=ABIERTO' })),
       colaTrabajo(ctx),
       h('div', { class: 'grid-2' },

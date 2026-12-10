@@ -10,12 +10,12 @@
       icono: 'borrador',
     },
     ABIERTO: { nombre: 'Abierto', descripcion: 'Registrado y todavía no atendido: nadie de Mesa de ayuda lo tomó.', icono: 'circulo' },
-    EN_PROCESO: { nombre: 'En proceso', descripcion: 'Un operador de Mesa de ayuda lo está atendiendo.', icono: 'reloj' },
+    EN_PROCESO: { nombre: 'En curso', descripcion: 'Un operador de Mesa de ayuda lo está atendiendo.', icono: 'reloj' },
     BLOQUEADO: { nombre: 'Bloqueado', descripcion: 'Detenido por un factor externo, por ejemplo un proveedor o una respuesta de la agencia.', icono: 'pausa' },
     CERRADO: { nombre: 'Cerrado', descripcion: 'Resuelto, con su resolución registrada.', icono: 'check' },
   };
 
-  /** Estados en los que el ticket está en curso (no borrador ni cerrado). */
+  /** Estados en los que el ticket está activo (no borrador ni cerrado). */
   const ESTADOS_ACTIVOS = ['ABIERTO', 'EN_PROCESO', 'BLOQUEADO'];
   /** Estados que cuentan para estadísticas (todo menos borrador). */
   const ESTADOS_REGISTRADOS = ['ABIERTO', 'EN_PROCESO', 'BLOQUEADO', 'CERRADO'];

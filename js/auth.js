@@ -48,6 +48,7 @@
       if (!s.token || new Date(s.expira) <= new Date()) throw new Error();
       const rol = s.rol || (await App.api.get('/api/auth/yo', s.token)).rol;
       await cargarUsuarios(s.token, rol);
+      App.tiempoReal.conectar();
     } catch {
       guardarSesion(null);
     }
@@ -77,12 +78,14 @@
     }
     const u = App.store.usuario('u-' + r.usuario.usuario);
     guardarSesion({ usuarioId: u.id, rol: u.rol, token: r.token, expira: r.expira, inicio: new Date().toISOString() });
+    App.tiempoReal.conectar();
     return { ok: true, usuario: u };
   }
 
   function salir() {
     const tk = usuarioActual() ? token() : null;
     if (tk) App.api.post('/api/auth/salir', {}, tk).catch(() => {});
+    App.tiempoReal.desconectar();
     guardarSesion(null);
     App.store.vaciar();
   }

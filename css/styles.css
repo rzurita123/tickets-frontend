@@ -1153,7 +1153,7 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
 .por-aprobar-item a.fuerte { color: var(--tinta); }
 @media (max-width: 760px) { .por-aprobar-item { flex-wrap: wrap; } }
 
-/* Pista compacta de estado: tres puntos del flujo Abierto → En proceso → Cerrado */
+/* Pista compacta de estado: tres puntos del flujo Abierto → En curso → Cerrado */
 .pista-estado { --c: #1D5F8F; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--c); white-space: nowrap; }
 .pista-estado[data-estado="EN_PROCESO"] { --c: var(--dorado-oscuro); }
 .pista-estado[data-estado="BLOQUEADO"] { --c: var(--rojo); }
