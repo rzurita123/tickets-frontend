@@ -556,10 +556,11 @@
     return guardarLocal(await pedirTicket(metodo || 'post', '/' + idApi(t.id) + '/' + ruta, cuerpo));
   }
 
-  /** Comentario público o privado; también en tickets cerrados. */
+  /** Agrega un comentario público o privado a un ticket activo. */
   async function comentar(ticketId, u, datos) {
     const previo = ticket(ticketId);
     exigir(previo && previo.estado !== 'BORRADOR' && puedeVerTicket(previo, u), 'El ticket no existe o no tenés acceso.');
+    exigir(previo.estado !== 'CERRADO', 'El ticket está cerrado. Reabrilo para agregar comentarios o adjuntos.');
     const campos = {};
     const texto = limpio(datos.texto);
     if (!texto) campos.texto = 'Escribí el comentario.';
