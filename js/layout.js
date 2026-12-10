@@ -27,7 +27,7 @@
       const sinAsignar = S.ticketsVisibles(u).filter((t) => App.dominio.ESTADOS_ACTIVOS.includes(t.estado) && !t.operadorId).length;
       return [
         { href: '#/', texto: 'Inicio', icono: 'inicio', activo: (r) => r === '/' },
-        { href: '#/tickets', texto: 'Tickets', icono: 'lista', activo: (r) => empieza('/tickets')(r) && r !== '/tickets/nuevo', contador: sinAsignar, contadorTitulo: U.plural(sinAsignar, 'ticket pendiente', 'tickets pendientes') },
+        { href: '#/tickets', texto: 'Tickets', icono: 'lista', activo: (r) => empieza('/tickets')(r) && r !== '/tickets/nuevo', contador: sinAsignar, contadorTitulo: U.plural(sinAsignar, 'ticket abierto', 'tickets abiertos') },
         { href: '#/soluciones', texto: 'Soluciones', icono: 'libro', activo: empieza('/soluciones') },
         { href: '#/tickets/nuevo', texto: 'Crear ticket', icono: 'mas', activo: (r) => r === '/tickets/nuevo', soloMovil: true },
         { href: '#/buscar', texto: 'Buscar', icono: 'buscar', activo: (r) => r === '/buscar', soloMovil: true },

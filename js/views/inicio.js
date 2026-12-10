@@ -238,13 +238,13 @@
     const pestanasTrabajo = [
       // Lo principal es lo que nadie tomó todavía, de cualquier localidad.
       {
-        clave: 'pendientes', texto: 'Pendientes', cuenta: pendientes.length, tono: 'dorado',
+        clave: 'pendientes', texto: 'Abiertos', cuenta: pendientes.length, tono: 'dorado',
         contenido: () => (pendientes.length
           ? (() => { const pag = pagina(pendientes, 'pPendientes'); return [C.tablaTickets(pag.items, ['numero', 'ticket', 'localidad', 'criticidad', 'duracion', 'accion'], {
-            caption: 'Tickets pendientes: nadie de Mesa de ayuda los tomó',
+            caption: 'Tickets abiertos: nadie de Mesa de ayuda los tomó',
             accion: (t) => h('button', { type: 'button', class: 'btn btn-secundario btn-sm', onClick: () => tomar(t) }, ui.icono('asignar', 'i-sm'), 'Tomar'),
           }), pag.control, pie(pendientes.length, '#/tickets?estado=ABIERTO')]; })()
-          : ui.vacio({ icono: 'checkCirculo', titulo: 'No hay tickets pendientes', texto: 'Todos los tickets en curso ya los tomó alguien de Mesa de ayuda.' })),
+          : ui.vacio({ icono: 'checkCirculo', titulo: 'No hay tickets abiertos', texto: 'Todos los tickets en curso ya los tomó alguien de Mesa de ayuda.' })),
       },
       Object.assign({}, pestanaBorradores(borradores, true), {
         texto: 'Borradores',
@@ -337,7 +337,7 @@
         mosaico({ etiqueta: 'Registrados en 30 días', icono: 'ticket', valor: ultimos30.length, href: '#/estadisticas?periodo=30d' }),
         mosaico({ etiqueta: 'Cerrados en 30 días', icono: 'check', valor: cerrados30, tono: 'verde', href: '#/tickets?estado=CERRADO' }),
         mosaico({ etiqueta: 'En curso', icono: 'reloj', valor: enCurso.length, tono: 'dorado', href: '#/tickets?estado=en-curso' }),
-        mosaico({ etiqueta: 'Sin asignar', icono: 'bandeja', valor: sinAsignar, tono: 'gris', href: '#/tickets?atiende=sin' })),
+        mosaico({ etiqueta: 'Abiertos', icono: 'bandeja', valor: sinAsignar, tono: 'gris', href: '#/tickets?estado=ABIERTO' })),
       colaTrabajo(ctx),
       h('div', { class: 'grid-2' },
         tarjeta('Soluciones reutilizables por aprobar', listaPorAprobar, porAprobar.length > 5 ? verTodos('#/soluciones?estado=PENDIENTE', 'Ver las ' + porAprobar.length) : null),

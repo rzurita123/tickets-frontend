@@ -14,7 +14,7 @@
     const eligeLocalidad = u.rol !== 'CLIENTE';
     const b = op.borrador || null;
     const pre = op.prefill || {}; // datos que llegan desde la búsqueda de soluciones
-    // ORMEN elige Cerrado o Pendiente; el del cliente queda Abierto.
+    // ORMEN elige Cerrado o Abierto; el del cliente queda Abierto.
     const esCliente = u.rol === 'CLIENTE';
     let modo = b || esCliente || op.modoInicial === 'nuevo' ? 'nuevo' : 'resuelto';
     let solucionCatalogoId = null;
@@ -90,7 +90,7 @@
           valor: modo,
           opciones: [
             { valor: 'resuelto', texto: 'Cerrado', detalle: 'Se resolvió durante la llamada', icono: 'checkCirculo' },
-            { valor: 'nuevo', texto: 'Pendiente', detalle: 'Todavía no está resuelto', icono: 'reloj' },
+            { valor: 'nuevo', texto: 'Abierto', detalle: 'Todavía no está resuelto', icono: 'reloj' },
           ],
           onChange: (v) => cambiarModo(v),
         }));
@@ -136,7 +136,7 @@
     const hojaForm = h('div', { class: 'hoja' }, cardDatos, cardProblema, segModo, acciones);
     const form = h('form', { class: 'pila-lg', novalidate: true, 'aria-labelledby': 'titulo-pagina' },
       resumen, hojaForm);
-    // Elegir Cerrado o Pendiente no cuenta como un cambio sin guardar.
+    // Elegir Cerrado o Abierto no cuenta como un cambio sin guardar.
     const marcarSalvoModo = (e) => { if (e.target.name !== 'modo') marcar(); };
     form.addEventListener('input', marcarSalvoModo);
     form.addEventListener('change', marcarSalvoModo);
@@ -229,7 +229,7 @@
       try {
         const t = await S.crearTicket(leer(), u, opciones);
         ctx.marcarSucio(false);
-        ui.toast(modo === 'resuelto' ? 'Ticket #' + t.numero + ' registrado como cerrado.' : 'Ticket #' + t.numero + ' creado.' + (esOperador ? ' Queda pendiente, sin asignar.' : ''));
+        ui.toast(modo === 'resuelto' ? 'Ticket #' + t.numero + ' registrado como cerrado.' : 'Ticket #' + t.numero + ' creado.' + (esOperador ? ' Queda abierto, sin asignar.' : ''));
         App.router.ir('/tickets/' + t.numero);
       } catch (e) {
         if (e.campos) ui.mostrarErrores(form, e.campos, resumen);

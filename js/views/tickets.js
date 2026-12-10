@@ -36,10 +36,16 @@
     const u = ctx.usuario;
     const esCliente = u.rol === 'CLIENTE';
     const loc = esCliente ? S.nombre('localidades', u.localidadId) : null;
-    const q = Object.assign({}, DEFECTOS, ctx.query);
-    if (!ESTADOS_FILTRO.some((e) => e.clave === q.estado)) q.estado = DEFECTOS.estado;
-    if (!C.ORDENES[q.orden]) q.orden = DEFECTOS.orden;
-    if (!TAMANOS_PAGINA.includes(q.cantidad)) q.cantidad = DEFECTOS.cantidad;
+    // El operador arranca por lo que nadie tomó todavía.
+    const esOperador = u.rol === 'OPERADOR';
+    const defectos = esOperador ? { ...DEFECTOS, estado: 'ABIERTO' } : DEFECTOS;
+    const q = Object.assign({}, defectos, ctx.query);
+    const estadosFiltro = esOperador
+      ? ['ABIERTO', 'EN_PROCESO', 'CERRADO', 'BLOQUEADO', 'todos'].map((clave) => ESTADOS_FILTRO.find((e) => e.clave === clave))
+      : ESTADOS_FILTRO;
+    if (!estadosFiltro.some((e) => e.clave === q.estado)) q.estado = defectos.estado;
+    if (!C.ORDENES[q.orden]) q.orden = defectos.orden;
+    if (!TAMANOS_PAGINA.includes(q.cantidad)) q.cantidad = defectos.cantidad;
     ['desde', 'hasta'].forEach((k) => { if (q[k] && !FECHA.test(q[k])) q[k] = ''; });
 
     // ---- controles ----
@@ -100,7 +106,7 @@
 
     function sincronizar() {
       const limpio = {};
-      Object.keys(q).forEach((k) => { if (q[k] && q[k] !== DEFECTOS[k] && !(k === 'p' && Number(q[k]) <= 1)) limpio[k] = q[k]; });
+      Object.keys(q).forEach((k) => { if (q[k] && q[k] !== defectos[k] && !(k === 'p' && Number(q[k]) <= 1)) limpio[k] = q[k]; });
       App.router.actualizarQuery(limpio);
     }
 
@@ -116,7 +122,7 @@
 
     function pintarChips() {
       U.vaciar(chips);
-      ESTADOS_FILTRO.forEach((e) => {
+      estadosFiltro.forEach((e) => {
         chips.append(h('button', { type: 'button', 'aria-pressed': String(q.estado === e.clave), dataset: { tono: e.tono || null }, onClick: () => cambiar('estado', e.clave) },
           h('span', null, e.texto), h('span', { class: 'cuenta' }, U.formatoNumero(conteos[e.clave] || 0))));
       });
