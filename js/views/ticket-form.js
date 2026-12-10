@@ -23,7 +23,7 @@
 
     // ------------------------------------------------------- Controles ---
     const selLocalidad = eligeLocalidad
-      ? ui.select({ id: 't-localidad', vacio: 'Elegí la localidad', valor: b ? b.localidadId : pre.localidadId || '', opciones: S.opcionesLocalidades(true) })
+      ? ui.select({ id: 't-localidad', vacio: 'Elegí la localidad del cliente', valor: b ? b.localidadId : pre.localidadId || '', opciones: S.opcionesLocalidades(true) })
       : h('input', { id: 't-localidad', class: 'control', type: 'text', readonly: true, value: S.nombre('localidades', u.localidadId) });
     const selSistema = ui.select({ id: 't-sistema', vacio: 'Elegí el sistema o servicio', valor: b ? b.sistemaId : pre.sistemaId || '', opciones: S.sistemas(true).map((s) => ({ valor: s.id, texto: s.nombre })) });
     const selSub = h('select', { id: 't-subsistema', class: 'control' });
@@ -38,7 +38,13 @@
     cargarSubsistemas(b ? b.subsistemaId : pre.subsistemaId || '');
     selSistema.addEventListener('change', () => cargarSubsistemas(''));
 
-    const segCri = ui.segmentado({ nombre: 'criticidad', valor: b ? b.criticidadId : '', opciones: S.catalogo('criticidades', true).map((c) => ({ valor: c.id, texto: c.nombre, punto: c.clase })) });
+    const ordenCriticidad = { 'cri-alta': 1, 'cri-media': 2, 'cri-baja': 3 };
+    const criticidades = S.catalogo('criticidades', true)
+      .sort((a, b) => (ordenCriticidad[a.id] ?? 4) - (ordenCriticidad[b.id] ?? 4));
+    const segCri = ui.segmentado({
+      nombre: 'criticidad', valor: b?.criticidadId ?? '',
+      opciones: criticidades.map((c) => ({ valor: c.id, texto: c.nombre, punto: ordenCriticidad[c.id] ? c.id : c.clase })),
+    });
     const selTipoProblema = esOperador ? ui.select({ id: 't-tipo-problema', valor: (b && b.tipoProblemaId) || 'tp-nodef', opciones: S.catalogo('tiposProblema', true).map((x) => ({ valor: x.id, texto: x.nombre })) }) : null;
     const inTitulo = h('input', { id: 't-titulo', class: 'control', type: 'text', maxlength: '120', autocomplete: 'off', value: b ? b.titulo : pre.titulo || '', placeholder: 'Por ejemplo: la impresora de la terminal no imprime' });
     // Las imágenes se pegan dentro del texto.
@@ -68,7 +74,7 @@
     const tituloPagina = h('h1', { id: 'titulo-pagina', tabindex: '-1', class: 'sr-only' });
 
     // ------------------------------------------------------- Secciones ---
-    const chkPrivado = esCliente ? null : h('input', { type: 'checkbox', id: 't-privado', checked: b ? !!b.privado : true });
+    const chkPrivado = esCliente ? null : h('input', { type: 'checkbox', id: 't-privado', checked: b ? !!b.privado : false });
     const iconoPrivado = esCliente ? null : h('span', { class: 'candado-privado', 'aria-hidden': 'true' });
     function pintarPrivacidad(animar) {
       if (!iconoPrivado) return;
@@ -97,8 +103,9 @@
 
     const opcionesDatos = h('div', { class: 'datos-opciones' },
       h('fieldset', { class: ['campo', 'criticidad-inline'], dataset: { campo: 'criticidadId' }, 'aria-describedby': 'criticidadId-error' },
-        h('legend', { class: 'sr-only' }, 'Criticidad'),
-        h('span', { id: 'criticidad-info', class: 'info-control', title: 'Alta: impacto crítico. Media: afecta parte del servicio. Baja: inconveniente menor.', 'aria-label': 'Información sobre criticidad' }, ui.icono('info', 'i-sm')),
+        h('legend', null,
+          h('span', { id: 'criticidad-info', class: 'info-control', title: 'Alta: impacto crítico. Media: afecta parte del servicio. Baja: inconveniente menor.', 'aria-label': 'Información sobre criticidad' }, ui.icono('info', 'i-sm')),
+          'Criticidad'),
         segCri,
         h('div', { class: 'error-campo', id: 'criticidadId-error', hidden: true })));
 
@@ -106,7 +113,7 @@
       h('h2', { id: 'sec-datos' }, 'Datos del ticket'),
       h('div', { class: 'datos-layout' },
         h('div', { class: 'datos-campos' },
-          ui.campo({ nombre: 'localidadId', id: 't-localidad', etiqueta: 'Localidad', requerido: eligeLocalidad, control: selLocalidad }),
+          ui.campo({ nombre: 'localidadId', id: 't-localidad', etiqueta: eligeLocalidad ? 'Localidad del cliente' : 'Localidad', requerido: eligeLocalidad, control: selLocalidad }),
           ui.campo({ nombre: 'sistemaId', id: 't-sistema', etiqueta: 'Sistema o servicio afectado', requerido: true, control: selSistema }),
           ui.campo({ nombre: 'subsistemaId', id: 't-subsistema', etiqueta: 'Subsistema', opcional: true, control: selSub }),
           esOperador ? ui.campo({ nombre: 'tipoProblemaId', id: 't-tipo-problema', etiqueta: 'Tipo de problema', opcional: true, control: selTipoProblema }) : h('div')),
@@ -115,7 +122,7 @@
     const cardProblema = h('section', { class: 'hoja-seccion pila', 'aria-labelledby': 'sec-problema' },
       h('div', { class: 'cabecera-problema' },
         h('h2', { id: 'sec-problema' }, 'Problema'),
-        esCliente ? null : h('label', { class: 'check check-privado compacto', for: 't-privado', title: 'Candado cerrado: ticket privado. Candado abierto: ticket público.' },
+        esCliente ? null : h('label', { class: 'check check-privado compacto', for: 't-privado', title: 'Marcá esta opción para que sólo ORMEN vea el ticket.' },
           chkPrivado,
           h('span', { class: 'sr-only' }, 'Ticket privado'),
           iconoPrivado,
