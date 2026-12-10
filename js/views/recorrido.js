@@ -161,11 +161,12 @@
     const S = App.store;
     const ui = App.ui;
     const pasos = S.recorrido(t);
-    const elevaciones = pasos.filter((p) => p.motivo === 'elevado').length;
+    const elevados = pasos.filter((p) => p.motivo === 'elevado');
+    const elevaciones = elevados.length;
     const resumen = h('p', { class: 'chico' },
       U.plural(pasos.length, 'paso', 'pasos'), ' · ',
       elevaciones ? U.plural(elevaciones, 'elevación', 'elevaciones') : 'sin elevaciones',
-      t.elevadoA ? [' · último destino: ', h('strong', null, S.nombreDestino(t.elevadoA))] : null);
+      elevaciones ? [' · último destino: ', h('strong', null, S.nombreResponsable(elevados[elevaciones - 1].responsable))] : null);
     const envoltura = h('div', { class: 'recorrido-envoltura', tabindex: '0', 'aria-label': 'Gráfico del recorrido (desplazable)' });
     let anchoDibujado = 0;
     function dibujar() {

@@ -97,7 +97,6 @@
         h('a', { href: esCliente ? '#/' : '#/tickets' }, esCliente ? 'Inicio' : 'Tickets'), ui.icono('derecha', 'i-sm'), h('span', { 'aria-current': 'page' }, '#' + t.numero)),
       h('div', { class: 'fila-sm' },
         t.privado ? ui.badgePrivado('Privado · sólo ORMEN') : null,
-        ui.badgeElevado(t, verRecorrido),
         ui.badgeOrigenSolucion(solucionOriginada, true),
         ui.badgeCriticidad(t.criticidadId, true),
         t.registroDirecto ? h('span', { class: 'badge contorno' }, ui.icono('checkCirculo', 'i-sm'), 'Registrado ya resuelto') : null),
@@ -108,7 +107,8 @@
         flujoEstado(t.estado)),
       h('dl', { class: 'meta-ticket' },
         [['Localidad', loc], ['Atiende', textoAtiende], ['Creado por', creador ? creador.nombre : '—'], ['Creado', U.fechaHora(t.creadoEn)], ['Duración', ui.duracionTicket(t, { largo: true })]]
-          .map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))));
+          .map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))),
+        t.elevadoA ? h('div', null, h('dt', null, cerrado ? 'Se elevó a' : 'Elevado a'), h('dd', { class: 'marca-fila elev' }, ui.icono('elevar', 'i-sm'), S.nombreDestino(t.elevadoA))) : null));
 
     // --------------------------------------------------------- Descripción ---
     const descripcion = h('section', { class: 'hoja-seccion pila', 'aria-labelledby': 'sec-desc' },
@@ -307,7 +307,7 @@
     async function liberar() {
       const ok = await ui.confirmar({
         titulo: 'Devolver a la cola',
-        mensaje: 'Vuelve a Abierto y sin asignar.',
+        mensaje: 'Vuelve a Abierto y sin asignar.' + (t.elevadoA ? ' Deja de figurar como elevado.' : ''),
         textoConfirmar: 'Devolver a la cola',
       });
       if (ok) ejecutar(() => S.liberar(t.id, u), 'Ticket #' + t.numero + ' devuelto a la cola.');
