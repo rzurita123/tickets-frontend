@@ -254,7 +254,7 @@
       const periodo = PERIODOS.find((p) => p.clave === q.periodo);
       const lista = [
         C.mosaico({ etiqueta: 'Tickets registrados', icono: 'ticket', valor: filtrados.length, detalle: q.tramo ? DIM.tramo.nombre(q.tramo) : periodo.texto }),
-        C.mosaico({ etiqueta: 'En curso', icono: 'reloj', valor: enCurso, detalle: [U.plural(cuenta('ABIERTO'), 'abierto', 'abiertos'), U.plural(cuenta('EN_PROCESO'), 'en proceso', 'en proceso'), U.plural(cuenta('BLOQUEADO'), 'bloqueado', 'bloqueados'), U.plural(filtrados.filter((t) => t.elevadoA && D.ESTADOS_ACTIVOS.includes(t.estado)).length, 'elevado', 'elevados')].join(' · ') }),
+        C.mosaico({ etiqueta: 'Activos', icono: 'reloj', valor: enCurso, detalle: [U.plural(cuenta('ABIERTO'), 'abierto', 'abiertos'), U.plural(cuenta('EN_PROCESO'), 'en curso', 'en curso'), U.plural(cuenta('BLOQUEADO'), 'bloqueado', 'bloqueados'), U.plural(filtrados.filter((t) => t.elevadoA && D.ESTADOS_ACTIVOS.includes(t.estado)).length, 'elevado', 'elevados')].join(' · ') }),
         C.mosaico({ etiqueta: 'Cerrados', icono: 'check', valor: cerrados, detalle: U.porcentaje(cerrados, filtrados.length) + ' de los registrados' }),
         C.mosaico({ etiqueta: 'Resueltos con solución reutilizable', icono: 'libro', valor: conCatalogo, detalle: U.porcentaje(conCatalogo, cerrados) + ' de los cerrados' }),
       ];
@@ -277,7 +277,7 @@
       const datosSis = Array.from(porSis, ([clave, x]) => ({ clave, etiqueta: S.nombre('sistemas', clave), valor: Math.round(x.suma / x.n / U.HORA), n: x.n }))
         .sort((a, b) => b.valor - a.valor);
 
-      // Antigüedad de los tickets en curso.
+      // Antigüedad de los tickets activos.
       const TRAMOS = [['menos-1', 'Menos de 1 día', 0, U.DIA], ['1-3', '1 a 3 días', U.DIA, 3 * U.DIA], ['3-7', '3 a 7 días', 3 * U.DIA, 7 * U.DIA], ['mas-7', 'Más de 7 días', 7 * U.DIA, Infinity]];
       const datosAntig = TRAMOS.map(([clave, etiqueta, desde, hasta]) => ({ clave, etiqueta, valor: enCurso.filter((t) => { const d = S.duracionTicket(t); return d >= desde && d < hasta; }).length }));
 
@@ -286,8 +286,8 @@
         h('div', { class: 'mosaicos' },
           C.mosaico({ etiqueta: 'Resolución promedio', icono: 'historial', valor: ms.length ? U.duracionCorta(promedio) : '—', detalle: U.plural(ms.length, 'ticket resuelto', 'tickets resueltos') + ' (sin los registrados ya resueltos)' }),
           C.mosaico({ etiqueta: 'Resolución mediana', icono: 'historial', valor: ms.length ? U.duracionCorta(mediana) : '—', detalle: 'La mitad se resolvió en menos de eso' }),
-          C.mosaico({ etiqueta: 'En curso hace más de 3 días', icono: 'alerta', valor: demorados.length, tono: demorados.length ? 'rojo' : null, detalle: 'de ' + U.plural(enCurso.length, 'ticket en curso', 'tickets en curso') }),
-          C.mosaico({ etiqueta: 'Abierto hace más tiempo', icono: 'reloj', valor: masAntiguo ? U.duracionCorta(S.duracionTicket(masAntiguo)) : '—', detalle: masAntiguo ? '#' + masAntiguo.numero + ' · ' + S.nombre('localidades', masAntiguo.localidadId) : 'No hay tickets en curso', href: masAntiguo ? '#/tickets/' + masAntiguo.numero : null })),
+          C.mosaico({ etiqueta: 'Activos hace más de 3 días', icono: 'alerta', valor: demorados.length, tono: demorados.length ? 'rojo' : null, detalle: 'de ' + U.plural(enCurso.length, 'ticket activo', 'tickets activos') }),
+          C.mosaico({ etiqueta: 'Abierto hace más tiempo', icono: 'reloj', valor: masAntiguo ? U.duracionCorta(S.duracionTicket(masAntiguo)) : '—', detalle: masAntiguo ? '#' + masAntiguo.numero + ' · ' + S.nombre('localidades', masAntiguo.localidadId) : 'No hay tickets activos', href: masAntiguo ? '#/tickets/' + masAntiguo.numero : null })),
         h('div', { class: 'grid-graficos' },
           App.charts.tarjeta({
             titulo: 'Resolución promedio por sistema',
@@ -297,11 +297,11 @@
             vacio: datosSis.length ? null : h('p', { class: 'chico suave' }, 'No hay tickets resueltos con estos filtros.'),
           }),
           App.charts.tarjeta({
-            titulo: 'Antigüedad de los tickets en curso',
+            titulo: 'Antigüedad de los tickets activos',
             descripcion: 'Cuánto hace que están abiertos',
-            grafico: App.charts.barras({ titulo: 'Antigüedad de los tickets en curso', datos: datosAntig, total: enCurso.length }),
+            grafico: App.charts.barras({ titulo: 'Antigüedad de los tickets activos', datos: datosAntig, total: enCurso.length }),
             tabla: { columnas: ['Antigüedad', 'Tickets'], filas: datosAntig.map((d) => [d.etiqueta, U.formatoNumero(d.valor)]) },
-            vacio: enCurso.length ? null : h('p', { class: 'chico suave' }, 'No hay tickets en curso con estos filtros.'),
+            vacio: enCurso.length ? null : h('p', { class: 'chico suave' }, 'No hay tickets activos con estos filtros.'),
           })));
     }
 

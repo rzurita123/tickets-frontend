@@ -148,7 +148,16 @@
   /** Vuelve a dibujar la pantalla actual conservando el scroll. */
   function refrescar(op) {
     const y = window.scrollY;
+    const foco = document.activeElement;
     renderizar(parsear(), Object.assign({ suave: true, scroll: y }, op || {}));
+    const nuevo = foco && foco.id && !foco.isConnected && foco.matches('input, textarea, select') ? document.getElementById(foco.id) : null;
+    if (!nuevo) return;
+    if (nuevo.value !== foco.value) {
+      nuevo.value = foco.value;
+      nuevo.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    nuevo.focus({ preventScroll: true });
+    if (foco.selectionStart != null && nuevo.setSelectionRange) nuevo.setSelectionRange(foco.selectionStart, foco.selectionEnd);
   }
 
   /** Cambia los filtros en la URL sin volver a dibujar la pantalla. */

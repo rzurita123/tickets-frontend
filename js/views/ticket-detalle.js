@@ -13,11 +13,11 @@
       h('label', null, h('input', { type: 'radio', name: nombre, value: 'PRIVADO' }), h('span', { class: 'priv' }, ui.icono('candado', 'i-sm'), 'Privado · sólo ORMEN')));
   }
 
-  /** Flujo del ticket: Abierto → En proceso (o Bloqueado) → Cerrado. */
+  /** Flujo del ticket: Abierto → En curso (o Bloqueado) → Cerrado. */
   function flujoEstado(estado) {
     const pasos = [
       { clave: 'ABIERTO', texto: 'Abierto' },
-      { clave: 'EN_PROCESO', texto: estado === 'BLOQUEADO' ? 'Bloqueado' : 'En proceso' },
+      { clave: 'EN_PROCESO', texto: estado === 'BLOQUEADO' ? 'Bloqueado' : 'En curso' },
       { clave: 'CERRADO', texto: 'Cerrado' },
     ];
     const actual = estado === 'BLOQUEADO' ? 1 : pasos.findIndex((p) => p.clave === estado);
@@ -88,7 +88,7 @@
     const verRecorrido = () => App.recorrido.abrir(t, u);
     const solucionOriginada = esCliente ? null : S.solucionOriginadaPor(t);
     const textoAtiende = operador
-      ? operador.nombre + (t.estado === 'EN_PROCESO' ? ' (en proceso)' : t.estado === 'BLOQUEADO' ? ' (bloqueado)' : '')
+      ? operador.nombre + (t.estado === 'EN_PROCESO' ? ' (en curso)' : t.estado === 'BLOQUEADO' ? ' (bloqueado)' : '')
       : 'Sin asignar';
 
     // ------------------------------------------------------------ Cabecera ---
@@ -97,7 +97,6 @@
         h('a', { href: esCliente ? '#/' : '#/tickets' }, esCliente ? 'Inicio' : 'Tickets'), ui.icono('derecha', 'i-sm'), h('span', { 'aria-current': 'page' }, '#' + t.numero)),
       h('div', { class: 'fila-sm' },
         t.privado ? ui.badgePrivado('Privado · sólo ORMEN') : null,
-        ui.badgeElevado(t, verRecorrido),
         ui.badgeOrigenSolucion(solucionOriginada, true),
         ui.badgeCriticidad(t.criticidadId, true),
         t.registroDirecto ? h('span', { class: 'badge contorno' }, ui.icono('checkCirculo', 'i-sm'), 'Registrado ya resuelto') : null),
@@ -108,7 +107,8 @@
         flujoEstado(t.estado)),
       h('dl', { class: 'meta-ticket' },
         [['Localidad', loc], ['Atiende', textoAtiende], ['Creado por', creador ? creador.nombre : '—'], ['Creado', U.fechaHora(t.creadoEn)], ['Duración', ui.duracionTicket(t, { largo: true })]]
-          .map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))));
+          .map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))),
+        t.elevadoA ? h('div', null, h('dt', null, cerrado ? 'Se elevó a' : 'Elevado a'), h('dd', { class: 'marca-fila elev' }, ui.icono('elevar', 'i-sm'), S.nombreDestino(t.elevadoA))) : null));
 
     // --------------------------------------------------------- Descripción ---
     const descripcion = h('section', { class: 'hoja-seccion pila', 'aria-labelledby': 'sec-desc' },
@@ -299,7 +299,7 @@
         cuerpo,
         acciones: [
           { texto: 'Cancelar' },
-          { texto: 'Desbloquear', clase: 'btn-primario', icono: 'reabrir', fn: () => enVentana(cuerpo, () => S.desbloquear(t.id, u, { texto: texto.value }), 'Ticket #' + t.numero + ' En proceso de nuevo.' + avisoCorreo()) },
+          { texto: 'Desbloquear', clase: 'btn-primario', icono: 'reabrir', fn: () => enVentana(cuerpo, () => S.desbloquear(t.id, u, { texto: texto.value }), 'Ticket #' + t.numero + ' En curso de nuevo.' + avisoCorreo()) },
         ],
       });
     }
@@ -307,7 +307,7 @@
     async function liberar() {
       const ok = await ui.confirmar({
         titulo: 'Devolver a la cola',
-        mensaje: 'Vuelve a Abierto y sin asignar.',
+        mensaje: 'Vuelve a Abierto y sin asignar.' + (t.elevadoA ? ' Deja de figurar como elevado.' : ''),
         textoConfirmar: 'Devolver a la cola',
       });
       if (ok) ejecutar(() => S.liberar(t.id, u), 'Ticket #' + t.numero + ' devuelto a la cola.');
@@ -464,7 +464,7 @@
     if (esOrmen && activo) {
       const items = [];
       if (t.operadorId !== u.id) {
-        items.push(h('button', { type: 'button', class: 'btn btn-primario', onClick: () => ejecutar(() => S.asignar(t.id, u, u.id), 'Tomaste el ticket #' + t.numero + (t.estado === 'ABIERTO' ? ': pasó a En proceso.' : '.') + (t.estado === 'ABIERTO' ? avisoCorreo() : '')) },
+        items.push(h('button', { type: 'button', class: 'btn btn-primario', onClick: () => ejecutar(() => S.asignar(t.id, u, u.id), 'Tomaste el ticket #' + t.numero + (t.estado === 'ABIERTO' ? ': pasó a En curso.' : '.') + (t.estado === 'ABIERTO' ? avisoCorreo() : '')) },
           ui.icono('asignar', 'i-sm'), 'Tomar el ticket'));
       }
       const otros = S.operadores(true).filter((o) => o.id !== t.operadorId && o.id !== u.id);

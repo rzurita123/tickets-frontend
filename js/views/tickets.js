@@ -11,9 +11,9 @@
   // Primero los cerrados.
   const ESTADOS_FILTRO = [
     { clave: 'CERRADO', texto: 'Cerrados', tono: 'verde', fn: (t) => t.estado === 'CERRADO' },
-    { clave: 'en-curso', texto: 'En curso', fn: (t) => D.ESTADOS_ACTIVOS.includes(t.estado) },
+    { clave: 'en-curso', texto: 'Activos', fn: (t) => D.ESTADOS_ACTIVOS.includes(t.estado) },
     { clave: 'ABIERTO', texto: 'Abiertos', fn: (t) => t.estado === 'ABIERTO' },
-    { clave: 'EN_PROCESO', texto: 'En proceso', fn: (t) => t.estado === 'EN_PROCESO' },
+    { clave: 'EN_PROCESO', texto: 'En curso', fn: (t) => t.estado === 'EN_PROCESO' },
     { clave: 'BLOQUEADO', texto: 'Bloqueados', tono: 'rojo', fn: (t) => t.estado === 'BLOQUEADO' },
     { clave: 'todos', texto: 'Todos', fn: () => true },
   ];

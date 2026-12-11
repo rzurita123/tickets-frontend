@@ -331,7 +331,7 @@
 
   /** Propone la resolución de un ticket cerrado; sin imágenes, la Api copia las de la resolución. */
   async function crearPropuesta(t, propuesta, solucionTexto, adjuntos) {
-    const s = await pedirApi((tk) => App.api.post('/api/soluciones/propuestas', {
+    const s = await enviar((tk) => App.api.post('/api/soluciones/propuestas', {
       ticketId: idApi(t.id), titulo: limpio(propuesta.titulo), descripcion: limpio(solucionTexto),
       palabrasClave: normalizarPalabras(propuesta.palabrasClave), adjuntos: adjuntos ? imagenes(adjuntos) : null,
     }, tk));
@@ -425,6 +425,12 @@
       } : null,
       actividad: (x.actividad || []).map(eventoDesdeApi),
     };
+    return agregarPropuestas(t);
+  }
+
+  /** Suma al historial las propuestas de solución que salieron del ticket. */
+  function agregarPropuestas(t) {
+    t.actividad = t.actividad.filter((ev) => ev.tipo !== 'propuesta');
     for (const s of listaSoluciones) {
       if (s.ticketOrigenId === t.id) t.actividad.push({ id: 'a-' + s.id, tipo: 'propuesta', fecha: s.creadaEn, autorId: s.creadaPorId, solucionId: s.id });
     }
@@ -450,9 +456,22 @@
     }
   }
 
-  function pedirTicket(metodo, ruta, cuerpo) {
-    return pedirApi((tk) => (metodo === 'del' ? App.api.del('/api/tickets' + ruta, tk) : App.api[metodo]('/api/tickets' + ruta, cuerpo || {}, tk)));
+  // Cambios propios en viaje, para que el refresco no se cruce con ellos.
+  let enviando = 0;
+  let envios = 0;
+
+  async function enviar(fn) {
+    enviando++;
+    envios++;
+    try {
+      return await pedirApi(fn);
+    } finally {
+      enviando--;
+    }
   }
+
+  const pedirTicket = (metodo, ruta, cuerpo) =>
+    enviar((tk) => (metodo === 'del' ? App.api.del('/api/tickets' + ruta, tk) : App.api[metodo]('/api/tickets' + ruta, cuerpo || {}, tk)));
 
   /** Avisa a la pantalla que cambiaron los datos. */
   function asentar() {
@@ -461,11 +480,41 @@
 
   /** Vuelve a pedir los tickets; devuelve si hubo cambios. */
   async function actualizarTickets() {
-    const lista = await App.api.get('/api/tickets', App.auth.token());
+    const token = App.auth.token();
+    let lista;
+    let previos;
+    do {
+      // Se espera a que la pantalla haya incorporado la respuesta del cambio propio.
+      while (enviando) await new Promise((listo) => setTimeout(listo, 150));
+      previos = envios;
+      lista = await App.api.get('/api/tickets', token);
+    } while (previos !== envios);
+    if (token !== App.auth.token()) return false; // cambió la sesión
     const firma = (l) => l.map((t) => t.id + ':' + t.actualizadoEn + ':' + t.estado).sort().join('|');
     const nuevos = lista.map(ticketDesdeApi);
     if (firma(nuevos) === firma(listaTickets)) return false;
     listaTickets = nuevos;
+    emitir({ externo: true });
+    return true;
+  }
+
+  /** Vuelve a pedir las soluciones (sólo ORMEN); devuelve si hubo cambios. */
+  async function actualizarSoluciones() {
+    if (!esOrmen(App.auth.usuarioActual())) return false;
+    const token = App.auth.token();
+    let lista;
+    let previos;
+    do {
+      while (enviando) await new Promise((listo) => setTimeout(listo, 150));
+      previos = envios;
+      lista = await App.api.get('/api/soluciones', token);
+    } while (previos !== envios);
+    if (token !== App.auth.token()) return false; // cambió la sesión
+    const firma = (l) => l.map((s) => s.id + ':' + s.estado + ':' + s.actualizadaEn).sort().join('|');
+    const nuevas = lista.map(solucionDesdeApi);
+    if (firma(nuevas) === firma(listaSoluciones)) return false;
+    listaSoluciones = nuevas;
+    listaTickets.forEach(agregarPropuestas);
     emitir({ externo: true });
     return true;
   }
@@ -572,7 +621,7 @@
     return t.actividad.filter((ev) => ev.tipo === 'comentario').pop();
   }
 
-  /** Tomar o asignar: un ticket Abierto pasa a En proceso. */
+  /** Tomar o asignar: un ticket Abierto pasa a En curso. */
   async function asignar(ticketId, u, operadorId) {
     const previo = ticketActivoParaOperador(ticketId, u);
     exigir(previo.estado !== 'CERRADO', 'El ticket está cerrado.');
@@ -587,7 +636,7 @@
   /** Devuelve el ticket a la cola: nadie lo atiende y vuelve a Abierto. */
   async function liberar(ticketId, u) {
     const previo = ticketActivoParaOperador(ticketId, u);
-    exigir(previo.estado === 'EN_PROCESO', 'Sólo se puede devolver a la cola un ticket En proceso.');
+    exigir(previo.estado === 'EN_PROCESO', 'Sólo se puede devolver a la cola un ticket En curso.');
     const t = await accionTicket(previo, 'liberar');
     asentar();
     return t;
@@ -617,9 +666,9 @@
   /** Eleva el ticket a un grupo o a otra persona. */
   async function elevar(ticketId, u, datos) {
     const previo = ticketActivoParaOperador(ticketId, u);
-    exigir(previo.estado !== 'ABIERTO', 'Primero tomá el ticket: sólo se eleva un ticket En proceso.');
+    exigir(previo.estado !== 'ABIERTO', 'Primero tomá el ticket: sólo se eleva un ticket En curso.');
     exigir(previo.estado !== 'BLOQUEADO', 'El ticket está bloqueado: desbloquealo antes de elevarlo.');
-    exigir(previo.estado === 'EN_PROCESO', 'Sólo se eleva un ticket En proceso.');
+    exigir(previo.estado === 'EN_PROCESO', 'Sólo se eleva un ticket En curso.');
     const destino = destinoDesdeClave(datos && datos.destino);
     const e = {};
     if (!destino) e.destino = 'Elegí a quién se eleva.';
@@ -641,7 +690,7 @@
   /** Bloqueado: detenido por un factor externo. El motivo es obligatorio. */
   async function bloquear(ticketId, u, datos) {
     const previo = ticketActivoParaOperador(ticketId, u);
-    exigir(previo.estado !== 'ABIERTO', 'Primero tomá el ticket: sólo se bloquea un ticket En proceso.');
+    exigir(previo.estado !== 'ABIERTO', 'Primero tomá el ticket: sólo se bloquea un ticket En curso.');
     exigir(previo.estado === 'EN_PROCESO', 'El ticket ya está bloqueado.');
     const texto = limpio(datos && datos.texto);
     const e = {};
@@ -719,7 +768,7 @@
     return { ticket: t, propuesta };
   }
 
-  /** Reabrir: vuelve a En proceso y lo atiende quien lo reabre. */
+  /** Reabrir: vuelve a En curso y lo atiende quien lo reabre. */
   async function reabrir(ticketId, u, datos) {
     const previo = ticketActivoParaOperador(ticketId, u);
     exigir(previo.estado === 'CERRADO', 'Sólo se puede reabrir un ticket cerrado.');
@@ -930,7 +979,7 @@
     const existente = id ? solucion(id) : null;
     exigir(!id || existente, 'La solución no existe.');
     exigir(!existente || u.rol === 'ADMINISTRADOR', 'Sólo un administrador puede modificar soluciones reutilizables.');
-    const s = guardarSolucionLocal(await pedirApi((tk) => (existente
+    const s = guardarSolucionLocal(await enviar((tk) => (existente
       ? App.api.put('/api/soluciones/' + encodeURIComponent(id), cuerpoSolucion(datos), tk)
       : App.api.post('/api/soluciones', cuerpoSolucion(datos), tk))));
     asentar();
@@ -948,7 +997,7 @@
       if (Object.keys(e).length) throw errorDeCampos(e);
     }
     const ruta = '/api/soluciones/' + encodeURIComponent(id) + (aprobar ? '/aprobar' : '/rechazar');
-    const r = guardarSolucionLocal(await pedirApi((tk) => App.api.post(ruta, aprobar ? (cambios ? cuerpoSolucion(cambios) : undefined) : { motivo: limpio(motivo) }, tk)));
+    const r = guardarSolucionLocal(await enviar((tk) => App.api.post(ruta, aprobar ? (cambios ? cuerpoSolucion(cambios) : undefined) : { motivo: limpio(motivo) }, tk)));
     asentar();
     return r;
   }
@@ -1028,7 +1077,7 @@
 
   App.store = {
     ErrorDemo,
-    cargar, vaciar, actualizarTickets, actualizarCorreos, actualizarAuditoria, alCambiar, avisarAccesoDenegado,
+    cargar, vaciar, actualizarTickets, actualizarSoluciones, actualizarCorreos, actualizarAuditoria, alCambiar, avisarAccesoDenegado,
     get datos() { return { tickets: listaTickets, soluciones: listaSoluciones, parametros, auditoria: listaAuditoria, correos: listaCorreos }; },
     // consultas
     usuario, localidad, sistema, subsistema, tipoProblema, criticidad, solucion, ticket,
