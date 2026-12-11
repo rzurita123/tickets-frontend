@@ -32,7 +32,7 @@
   R.registrar('/auditoria', { vista: V.auditoria, titulo: 'Auditoría', roles: ['ADMINISTRADOR'] });
 
   R.registrar('/buscar', { vista: V.buscar, titulo: 'Buscar' });
-  R.registrar('/correos', { vista: V.correos, titulo: 'Correos simulados' });
+  R.registrar('/correos', { vista: V.correos, titulo: 'Correos enviados' });
 
   function hayModalAbierto() {
     return document.body.classList.contains('con-modal');
