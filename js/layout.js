@@ -101,7 +101,7 @@
         h('div', { class: 'chico suave' }, App.ui.nombreRol(u) + ' · ' + detalle),
         h('div', { class: 'muy-chico suave' }, u.email)),
       u.rol === 'ADMINISTRADOR' ? h('a', { href: '#/catalogos' }, App.ui.icono('capas'), 'Catálogos') : null,
-      h('a', { href: '#/correos' }, App.ui.icono('correo'), 'Correos simulados'),
+      h('a', { href: '#/correos' }, App.ui.icono('correo'), 'Correos enviados'),
       h('div', { class: 'sep', role: 'separator' }),
       h('button', { type: 'button', onClick: () => { App.auth.salir(); App.router.ir('/ingresar', { reemplazar: true }); } }, App.ui.icono('usuarios'), 'Cambiar de usuario'),
       h('div', { class: 'sep', role: 'separator' }),

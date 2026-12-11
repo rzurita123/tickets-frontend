@@ -397,7 +397,7 @@
   function correoDesdeApi(x) {
     return {
       id: 'mail-' + x.id, fecha: fecha(x.fecha), ticketId: x.ticketId ? 't-' + x.ticketId : null,
-      paraUsuarioId: idUsuario(x.para), para: x.destino, asunto: x.asunto, cuerpo: x.cuerpo,
+      paraUsuarioId: idUsuario(x.para), para: x.destino, asunto: x.asunto, cuerpo: x.cuerpo, estado: x.estado,
     };
   }
 
