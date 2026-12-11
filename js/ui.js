@@ -909,17 +909,28 @@
     return S.nombre('sistemas', sistemaId) + (subsistemaId ? ' › ' + S.nombre('subsistemas', subsistemaId) : '');
   }
 
+  /** Datos del ticket de una solución; vacío si la búsqueda no los informa. */
+  function ticketDeSolucion(r) {
+    if (r.ticketRelacionado === undefined) return '';
+    const t = r.ticketRelacionado;
+    if (!t) return ' · sin ticket de origen';
+    const rotulo = r.solucion.ticketOrigenId === t.id ? 'ticket de origen #' : 'aplicada en el ticket #';
+    return ' · ' + rotulo + t.numero + ' · ' + App.store.nombre('localidades', t.localidadId) + ' · ' + U.fecha(t.cerradoEn || t.creadoEn);
+  }
+
   function fuenteSugerencia(r) {
     const S = App.store;
     if (r.tipo === 'catalogo') {
-      return [icono('libro', 'i-sm'), h('span', { class: 'origen' }, 'Solución · ' + (r.usos ? 'usada ' + U.plural(r.usos, 'vez', 'veces') : 'sin usos'))];
+      return [icono('libro', 'i-sm'), h('span', { class: 'origen' }, 'Solución · ' + (r.usos ? 'usada ' + U.plural(r.usos, 'vez', 'veces') : 'sin usos') + ticketDeSolucion(r))];
     }
     const t = r.ticket;
     return [icono('ticket', 'i-sm'), h('span', { class: 'origen' }, 'Resolución del ticket #' + t.numero + ' · ' + S.nombre('localidades', t.localidadId) + ' · ' + U.fecha(t.cerradoEn))];
   }
 
   function motivos(r) {
-    return h('div', { class: 'motivos' }, r.motivos.map((m) => h('span', { class: 'motivo' }, m.texto)));
+    return h('div', { class: 'motivos' },
+      r.similitud != null && h('span', { class: 'motivo' }, h('b', null, r.similitud + '% de similitud')),
+      r.motivos.map((m) => h('span', { class: 'motivo' }, m.texto)));
   }
 
   /** Tarjeta de una sugerencia. */
@@ -943,6 +954,13 @@
     if (r.tipo === 'catalogo') {
       const s = r.solucion;
       partes.push(h('div', { class: 'fila-sm' }, badgeSolucion(s.estado), h('span', { class: 'chico suave' }, clasificacion(s.sistemaId, s.subsistemaId))));
+      const origen = r.ticketRelacionado;
+      if (origen) {
+        partes.push(h('div', { class: 'meta' },
+          h('span', null, s.ticketOrigenId === origen.id ? 'Ticket de origen: ' : 'Aplicada en el ticket: ', h('strong', null, '#' + origen.numero + ' · ' + origen.titulo)),
+          h('span', null, 'Localidad: ', h('strong', null, S.nombre('localidades', origen.localidadId))),
+          h('span', null, 'Sistema: ', h('strong', null, clasificacion(origen.sistemaId, origen.subsistemaId)))));
+      }
       partes.push(textoConImagenes(s.descripcion, s.adjuntos, { clase: 'pasos', grande: true }));
       partes.push(h('div', { class: 'pila-sm' }, h('span', { class: 'chico fuerte' }, 'Palabras clave'),
         h('div', { class: 'chips' }, s.palabrasClave.map((p) => h('span', { class: ['palabra-clave', r.palabras.includes(p) && 'coincide'] }, p)))));
