@@ -3,6 +3,7 @@
   'use strict';
 
   const REINTENTO_MS = 10000;
+  const ESPERAS_RECONEXION = [0, 2000, 10000, 30000];
 
   let conexion = null;
   let reintento = null;
@@ -41,15 +42,16 @@
 
   function reintentar(c) {
     clearTimeout(reintento);
-    reintento = setTimeout(() => { if (c === conexion) iniciar(c); }, REINTENTO_MS);
+    reintento = setTimeout(() => { if (c === conexion && App.auth.usuarioActual()) iniciar(c); }, REINTENTO_MS);
   }
 
   function conectar() {
     // Sin la librería queda la consulta periódica de app.js.
-    if (conexion || !window.signalR || !App.auth.token()) return;
+    if (!window.signalR || !App.auth.token()) return;
+    desconectar();
     const c = new window.signalR.HubConnectionBuilder()
       .withUrl(App.config.apiUrl + '/hubs/tickets', { accessTokenFactory: () => App.auth.token(), withCredentials: false })
-      .withAutomaticReconnect()
+      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (r) => (App.auth.usuarioActual() ? ESPERAS_RECONEXION[r.previousRetryCount] ?? null : null) })
       .configureLogging(window.signalR.LogLevel.Warning)
       .build();
     c.on('ticketsCambiaron', refrescarTickets);
