@@ -127,6 +127,8 @@
         resultados.append(ui.vacio({
           icono: 'libro',
           titulo: q.estado === 'PENDIENTE' ? 'No hay soluciones reutilizables por aprobar' : q.estado === 'RECHAZADA' ? 'No hay soluciones reutilizables rechazadas' : 'No hay soluciones reutilizables con estos filtros',
+          // Este filtro compara el texto tal cual; la búsqueda por problema, palabra por palabra.
+          accion: q.q ? h('a', { class: 'btn btn-primario', href: '#/soluciones/buscar?q=' + encodeURIComponent(q.q) }, ui.icono('buscar', 'i-sm'), 'Buscar por problema') : null,
         }));
         return;
       }
@@ -391,7 +393,7 @@
     const esOperador = S.esOrmen(u);
     const q = Object.assign({}, ctx.query);
 
-    const inTexto = h('textarea', { id: 'b-texto', class: 'control', rows: '3', value: q.q || '', placeholder: 'Por ejemplo: la terminal muestra el mensaje de terminal bloqueada y no permite vender' });
+    const inTexto = h('textarea', { id: 'b-texto', class: 'control', rows: '3', maxlength: String(App.sugerencias.LARGO_MAXIMO), value: q.q || '', placeholder: 'Por ejemplo: la terminal muestra el mensaje de terminal bloqueada y no permite vender' });
     const selSis = ui.select({ id: 'b-sis', vacio: 'Cualquiera', valor: q.sis, opciones: S.sistemas().map((s) => ({ valor: s.id, texto: s.nombre })) });
     const selSub = h('select', { id: 'b-sub', class: 'control' });
     function cargarSubs(valor) {
@@ -404,6 +406,7 @@
     }
     cargarSubs(q.sub);
     const selLoc = ui.select({ id: 'b-loc', vacio: 'Cualquiera', valor: q.loc, opciones: S.opcionesLocalidades() });
+    const selTipo = ui.select({ id: 'b-tipo', vacio: 'Cualquiera', valor: q.tp, opciones: S.catalogo('tiposProblema', true).filter((x) => x.id !== 'tp-nodef').map((x) => ({ valor: x.id, texto: x.nombre })) });
     const resultados = h('div', { class: 'sugerencias' });
     const estado = h('p', { class: 'chico suave', 'aria-live': 'polite' });
 
@@ -412,41 +415,57 @@
       App.router.ir('/tickets/nuevo?' + U.buildQuery({ modo: 'resuelto', descripcion: inTexto.value.trim(), usar: usarParam, sis: selSis.value, sub: selSub.value, loc: selLoc.value }));
     }
 
-    function buscar() {
+    let pedido = 0; // sólo se muestra la respuesta de la última búsqueda
+
+    async function buscar() {
+      const actual = ++pedido;
       q.q = inTexto.value.trim();
       q.sis = selSis.value;
       q.sub = selSub.value;
       q.loc = selLoc.value;
-      App.router.actualizarQuery({ q: q.q, sis: q.sis, sub: q.sub, loc: q.loc });
-      U.vaciar(resultados);
-      if (!q.q && !q.sis) {
+      q.tp = selTipo.value;
+      App.router.actualizarQuery({ q: q.q, sis: q.sis, sub: q.sub, loc: q.loc, tp: q.tp });
+      if (!q.q) {
+        U.vaciar(resultados);
         estado.textContent = 'Escribí cómo describe el problema la agencia.';
         return;
       }
-      const res = App.sugerencias.buscar({ texto: q.q, sistemaId: q.sis, subsistemaId: q.sub, localidadId: q.loc, limite: 12 });
+      estado.textContent = 'Buscando…';
+      let res;
+      try {
+        res = await App.sugerencias.buscarEnApi({ texto: q.q, sistemaId: q.sis, subsistemaId: q.sub, localidadId: q.loc, tipoProblemaId: q.tp, limite: 12 });
+      } catch (e) {
+        if (actual !== pedido) return;
+        U.vaciar(resultados);
+        estado.textContent = 'No se pudo buscar. ' + (e.message || '');
+        return;
+      }
+      if (actual !== pedido) return;
+      U.vaciar(resultados);
       if (!res.length) {
         estado.textContent = '';
         resultados.append(h('div', { class: 'card' }, ui.vacio({
           icono: 'buscar',
-          titulo: 'Sin coincidencias',
+          titulo: 'No se encontraron soluciones relevantes',
           accion: esOperador ? h('a', { class: 'btn btn-primario', href: '#/tickets/nuevo?' + U.buildQuery({ descripcion: q.q, sis: q.sis, sub: q.sub, loc: q.loc }) }, ui.icono('mas', 'i-sm'), 'Crear ticket con esta descripción') : null,
         })));
         return;
       }
-      estado.textContent = U.plural(res.length, 'resultado', 'resultados') + ', los más parecidos primero.';
+      estado.textContent = U.plural(res.length, 'resultado', 'resultados') + ', ordenados por relevancia y similitud.';
       res.forEach((r) => resultados.append(ui.tarjetaSugerencia(r, { alUsar: esOperador ? usar : null, textoUsar: 'Crear ticket cerrado con esta' })));
     }
 
     const buscarDiferido = U.debounce(buscar, 250);
     inTexto.addEventListener('input', buscarDiferido);
     selSis.addEventListener('change', () => { cargarSubs(''); buscar(); });
-    [selSub, selLoc].forEach((el) => el.addEventListener('change', buscar));
+    [selSub, selLoc, selTipo].forEach((el) => el.addEventListener('change', buscar));
     const form = h('form', { class: 'card pila', role: 'search', 'aria-label': 'Buscar soluciones' },
       ui.campo({ nombre: 'q', id: 'b-texto', etiqueta: 'Descripción del problema', control: inTexto }),
-      h('div', { class: 'grid-3' },
+      h('div', { class: 'grid-4' },
         ui.campo({ nombre: 'sis', id: 'b-sis', etiqueta: 'Sistema', opcional: true, control: selSis }),
         ui.campo({ nombre: 'sub', id: 'b-sub', etiqueta: 'Subsistema', opcional: true, control: selSub }),
-        ui.campo({ nombre: 'loc', id: 'b-loc', etiqueta: 'Localidad', opcional: true, control: selLoc })),
+        ui.campo({ nombre: 'loc', id: 'b-loc', etiqueta: 'Origen (localidad)', opcional: true, control: selLoc }),
+        ui.campo({ nombre: 'tp', id: 'b-tipo', etiqueta: 'Tipo de problema', opcional: true, control: selTipo })),
       h('div', { class: 'fila', style: 'justify-content: flex-end' },
         h('button', { type: 'submit', class: 'btn btn-oscuro btn-lg' }, ui.icono('buscar', 'i-sm'), 'Buscar')));
     form.addEventListener('submit', (e) => { e.preventDefault(); buscar(); });
