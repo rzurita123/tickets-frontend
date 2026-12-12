@@ -65,7 +65,6 @@
     const activo = (t) => D.ESTADOS_ACTIVOS.includes(t.estado);
     const tickets = S.ticketsVisibles(u).filter((t) => coincide(t, q))
       .sort((a, b) => (puntajeCoincidencia(b, q) - puntajeCoincidencia(a, q)) || (activo(b) - activo(a)) || b.actualizadoEn.localeCompare(a.actualizadoEn));
-    const soluciones = esCliente ? [] : App.sugerencias.buscar({ texto: q, limite: 12 });
 
     function usar(r) {
       const usarParam = r.tipo === 'catalogo' ? 'catalogo:' + r.id : 'ticket:' + r.id;
@@ -85,11 +84,22 @@
 
     const bloques = [bloqueTickets];
     if (!esCliente) {
-      bloques.push(h('section', { class: 'resultados-busqueda-bloque' },
-        h('div', { class: 'resultados-busqueda-titulo' }, h('h2', null, 'Soluciones'), h('span', { class: 'cuenta' }, U.formatoNumero(soluciones.length))),
-        soluciones.length
+      const cuenta = h('span', { class: 'cuenta' }, '…');
+      const cuerpo = h('div', { 'aria-live': 'polite' }, h('p', { class: 'chico suave' }, 'Buscando…'));
+      App.sugerencias.buscarEnApi({ texto: q, limite: 12 }).then((soluciones) => {
+        cuenta.textContent = U.formatoNumero(soluciones.length);
+        U.vaciar(cuerpo);
+        cuerpo.append(soluciones.length
           ? h('div', { class: 'sugerencias resultados-busqueda' }, soluciones.map((r) => ui.tarjetaSugerencia(r, { alUsar: esOperador ? usar : null, textoUsar: 'Crear ticket cerrado con esta' })))
-          : ui.vacio({ icono: 'libro', titulo: 'Ninguna solución parecida' })));
+          : ui.vacio({ icono: 'libro', titulo: 'No se encontraron soluciones relevantes' }));
+      }).catch((e) => {
+        cuenta.textContent = '—';
+        U.vaciar(cuerpo);
+        cuerpo.append(h('p', { class: 'chico suave' }, 'No se pudo buscar. ' + (e.message || '')));
+      });
+      bloques.push(h('section', { class: 'resultados-busqueda-bloque' },
+        h('div', { class: 'resultados-busqueda-titulo' }, h('h2', null, 'Soluciones'), cuenta),
+        cuerpo));
     }
 
     return h('div', { class: 'pila-lg' }, cabecera,

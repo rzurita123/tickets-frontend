@@ -138,5 +138,36 @@
     return resultados.slice(0, limite);
   }
 
-  App.sugerencias = { buscar, palabrasClaveEn, terminos };
+  const LARGO_MAXIMO = 1000;
+
+  /** Búsqueda de soluciones históricas en la Api (RF19 y RF20), con la misma forma que `buscar`. */
+  async function buscarEnApi(consulta) {
+    const S = App.store;
+    const filas = await App.api.get('/api/soluciones/busqueda?' + U.buildQuery({
+      texto: String(consulta.texto || '').slice(0, LARGO_MAXIMO),
+      sistema: consulta.sistemaId,
+      subsistema: consulta.subsistemaId,
+      localidadId: consulta.localidadId ? consulta.localidadId.replace('loc-', '') : '',
+      tipoProblema: consulta.tipoProblemaId,
+      limite: consulta.limite,
+    }), App.auth.token());
+
+    const buscarLocal = (f) => (f.tipo === 'catalogo'
+      ? S.datos.soluciones.find((s) => s.id === f.solucion)
+      : S.datos.tickets.find((t) => t.id === 't-' + f.ticketId));
+    const ticketDe = (f) => (f.ticketId ? S.datos.tickets.find((t) => t.id === 't-' + f.ticketId) || null : null);
+    // Algo cargado por otra persona puede no haber llegado todavía.
+    if (filas.some((f) => !buscarLocal(f) || (f.ticketId && !ticketDe(f)))) await Promise.all([S.actualizarTickets(), S.actualizarSoluciones()]);
+
+    return filas.map((f) => {
+      const item = buscarLocal(f);
+      if (!item || (f.tipo === 'ticket' && !item.solucion)) return null; // se reabrió entretanto
+      const comun = { tipo: f.tipo, id: item.id, titulo: item.titulo, sistemaId: item.sistemaId, subsistemaId: item.subsistemaId, puntaje: f.puntaje, similitud: f.similitud, motivos: f.motivos, palabras: f.palabras };
+      return f.tipo === 'catalogo'
+        ? Object.assign(comun, { solucion: item, texto: item.descripcion, adjuntos: item.adjuntos || [], usos: f.usos, ticketRelacionado: ticketDe(f) })
+        : Object.assign(comun, { ticket: item, texto: item.solucion.texto, adjuntos: S.adjuntosSolucion(item), parecidos: f.parecidos, solucionCatalogoId: item.solucion.solucionCatalogoId });
+    }).filter(Boolean);
+  }
+
+  App.sugerencias = { buscar, buscarEnApi, palabrasClaveEn, terminos, LARGO_MAXIMO };
 })(window.App = window.App || {});

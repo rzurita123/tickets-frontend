@@ -812,7 +812,8 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
   .login-esfera { display: none; }
   .login-contenido { padding: 32px 24px 48px; }
 }
-@media (max-width: 920px) {
+/* Hasta este ancho las secciones del administrador no entran en la barra. */
+@media (max-width: 1100px) {
   .nav { display: none; }
   .btn.boton-menu { display: inline-flex; }
   .menu-movil {
@@ -1008,6 +1009,11 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
   .pestanas-estado { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 }
 
+@media (max-width: 360px) {
+  .flujo li + li::before { width: 8px; margin: 0 4px; }
+  .origina .btn { white-space: normal; max-width: 100%; }
+}
+
 /* Resolución del ticket → solución reutilizable */
 .origina {
   display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
@@ -1118,6 +1124,11 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
 .buscador-barra:focus-within input { color: var(--tinta); }
 .buscador-barra:focus-within input::placeholder { color: var(--texto-suave); }
 .barra .buscador-barra + .barra-acciones { margin-left: 0; }
+/* En pantallas chicas se busca desde el menú: va acá porque .solo-escritorio queda pisado por .buscador-barra. */
+@media (max-width: 1100px) {
+  .barra .buscador-barra { display: none; }
+  .barra .buscador-barra + .barra-acciones { margin-left: auto; }
+}
 /* «Crear ticket» como acción principal del inicio */
 .btn-crear-principal { min-height: 58px; padding: 0 34px; font-size: 18px; gap: 10px; }
 .btn-crear-principal .icono { width: 22px; height: 22px; }
@@ -1137,13 +1148,18 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
   .resultados-busqueda-bloque:last-child .resultados-busqueda { padding: 16px 18px; }
 }
 .buscar-pagina { display: none; }
-@media (max-width: 920px) { .buscar-pagina { display: flex; } }
+@media (max-width: 1100px) { .buscar-pagina { display: flex; } }
 /* Con el buscador en la barra, el subtítulo de la marca se oculta antes. */
-@media (max-width: 1360px) {
+@media (max-width: 1680px) {
   .barra .marca-sistema, .barra .marca-sep { display: none; }
   /* El nombre del usuario sigue en su menú; en la barra queda el avatar. */
   .boton-usuario .datos { display: none; }
+}
+@media (max-width: 1360px) {
   .nav a { padding: 0 11px; }
+}
+@media (max-width: 1280px) {
+  .barra .fecha-header { display: none; }
 }
 
 /* Inicio del administrador: soluciones por aprobar */
