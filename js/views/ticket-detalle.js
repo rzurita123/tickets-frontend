@@ -310,7 +310,7 @@
         mensaje: 'Vuelve a Abierto y sin asignar.' + (t.elevadoA ? ' Deja de figurar como elevado.' : ''),
         textoConfirmar: 'Devolver a la cola',
       });
-      if (ok) ejecutar(() => S.liberar(t.id, u), 'Ticket #' + t.numero + ' devuelto a la cola.');
+      if (ok) ejecutar(() => S.liberar(t.id, u), 'Ticket #' + t.numero + ' devuelto a la cola.' + avisoCorreo());
     }
 
     function abrirProponer() {
