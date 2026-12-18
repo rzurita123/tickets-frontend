@@ -74,7 +74,7 @@
     const tituloPagina = h('h1', { id: 'titulo-pagina', tabindex: '-1', class: 'sr-only' });
 
     // ------------------------------------------------------- Secciones ---
-    const chkPrivado = esCliente ? null : h('input', { type: 'checkbox', id: 't-privado', checked: b ? !!b.privado : false });
+    const chkPrivado = esCliente ? null : h('input', { type: 'checkbox', id: 't-privado', checked: b ? !!b.privado : true });
     const iconoPrivado = esCliente ? null : h('span', { class: 'candado-privado', 'aria-hidden': 'true' });
     function pintarPrivacidad(animar) {
       if (!iconoPrivado) return;
@@ -165,7 +165,9 @@
         return;
       }
       estadoSug.textContent = U.plural(res.length, 'sugerencia', 'sugerencias');
-      res.forEach((r) => listaSug.append(ui.tarjetaSugerencia(r, { alUsar: usarSolucion, textoUsar: 'Agregar a la descripción' })));
+      res.forEach((r) => listaSug.append(ui.tarjetaSugerencia(r, {
+        alUsar: usarSolucion, textoUsar: 'Agregar a la descripción', abrirEnOtraPestana: true,
+      })));
     }
     const actualizarDiferido = U.debounce(actualizarSugerencias, 250);
     [inTitulo, inDesc].forEach((el) => el.addEventListener('input', actualizarDiferido));
