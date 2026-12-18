@@ -978,6 +978,18 @@
     }
     partes.push(h('div', { class: 'pila-sm' }, h('span', { class: 'chico fuerte' }, 'Por qué aparece'), motivos(r)));
     const enlace = r.tipo === 'catalogo' ? '#/soluciones/' + r.id : '#/tickets/' + r.ticket.numero;
+    const textoAbrir = r.tipo === 'catalogo' ? 'Abrir la solución' : 'Abrir el ticket';
+    function abrirDetalle() {
+      if (!o.abrirEnOtraPestana) {
+        location.hash = enlace;
+        return;
+      }
+      // La pestaña necesita heredar la sesión de sessionStorage antes de desvincularse.
+      const nueva = window.open(enlace, '_blank');
+      if (!nueva) throw new Error('Permití las ventanas emergentes para abrir el detalle en otra pestaña.');
+      nueva.opener = null;
+      return false;
+    }
     const m = modal({
       antetitulo: r.tipo === 'catalogo' ? 'Solución' : 'Resolución del ticket #' + r.ticket.numero,
       titulo: r.titulo,
@@ -985,7 +997,7 @@
       cuerpo: partes,
       acciones: [
         { texto: 'Cerrar', clase: 'btn-neutro' },
-        { texto: r.tipo === 'catalogo' ? 'Abrir la solución' : 'Abrir el ticket', clase: 'btn-secundario', fn: () => { location.hash = enlace; } },
+        { texto: textoAbrir + (o.abrirEnOtraPestana ? ' en otra pestaña' : ''), clase: 'btn-secundario', fn: abrirDetalle },
         o.alUsar && { texto: o.textoUsar || 'Usar en la resolución', clase: 'btn-primario', icono: 'check', fn: () => { o.alUsar(r); } },
       ].filter(Boolean),
     });

@@ -165,7 +165,9 @@
         return;
       }
       estadoSug.textContent = U.plural(res.length, 'sugerencia', 'sugerencias');
-      res.forEach((r) => listaSug.append(ui.tarjetaSugerencia(r, { alUsar: usarSolucion, textoUsar: 'Agregar a la descripción' })));
+      res.forEach((r) => listaSug.append(ui.tarjetaSugerencia(r, {
+        alUsar: usarSolucion, textoUsar: 'Agregar a la descripción', abrirEnOtraPestana: true,
+      })));
     }
     const actualizarDiferido = U.debounce(actualizarSugerencias, 250);
     [inTitulo, inDesc].forEach((el) => el.addEventListener('input', actualizarDiferido));
