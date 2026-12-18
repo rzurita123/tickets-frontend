@@ -58,11 +58,10 @@
       cri: ui.select({ id: 'f-cri', vacio: 'Todas', valor: q.cri, opciones: S.catalogo('criticidades').map((c) => ({ valor: c.id, texto: c.nombre })) }),
       atiende: !esCliente && ui.select({ id: 'f-atiende', vacio: 'Cualquiera', valor: q.atiende, opciones: opcionesAtiende }),
       orden: ui.select({ id: 'f-orden', valor: q.orden, opciones: Object.keys(C.ORDENES).map((k) => ({ valor: k, texto: C.ORDENES[k].texto })) }),
-      cantidad: ui.select({ id: 'f-cantidad', valor: q.cantidad, opciones: TAMANOS_PAGINA.map((n) => ({ valor: n, texto: n })) }),
     };
     const ETIQUETAS = {
       loc: 'Localidad', sis: 'Sistema', cri: 'Criticidad', atiende: 'Atiende',
-      orden: 'Orden', cantidad: 'Tickets por página',
+      orden: 'Orden',
     };
 
     // Filtros secundarios: se despliegan con el botón "Filtros".
@@ -112,7 +111,7 @@
       q[k] = v || '';
       if (k !== 'p') q.p = '';
       sincronizar();
-      pintar();
+      pintar(k === 'p' || k === 'cantidad');
     }
 
     let conteos = {};
@@ -177,10 +176,15 @@
         : ['numero', 'ticket', 'localidad', 'estado', 'criticidad', 'atiende', 'duracion', 'actualizado'];
       resultados.append(
         C.tablaTickets(lista, cols, { caption: 'Tickets' }),
-        ui.paginador({ total: pagina.total, pagina: pagina.pagina, porPagina: pagina.porPagina, alCambiar: (p) => { cambiar('p', String(p)); document.getElementById('titulo-pagina').scrollIntoView({ block: 'start' }); } }));
+        ui.paginador({
+          total: pagina.total, pagina: pagina.pagina, porPagina: pagina.porPagina,
+          tamanos: TAMANOS_PAGINA,
+          alCambiarCantidad: (n) => cambiar('cantidad', n),
+          alCambiar: (p) => cambiar('p', String(p)),
+        }));
     }
 
-    async function pintar() {
+    async function pintar(mantenerPaginador = false) {
       const mia = ++secuencia;
       pintarChips();
       pintarActivos();
@@ -197,7 +201,14 @@
         if (mia !== secuencia) return; // llegó una respuesta más nueva
         conteos = resumen;
         pintarChips();
+        // Medir al recibir los datos por si el usuario se desplazó durante la consulta.
+        const anterior = mantenerPaginador && resultados.querySelector('.paginador');
+        const posicion = anterior && anterior.getBoundingClientRect();
         pintarResultados(pagina);
+        if (posicion && posicion.bottom > 0 && posicion.top < window.innerHeight) {
+          const nuevo = resultados.querySelector('.paginador');
+          if (nuevo) window.scrollBy(0, nuevo.getBoundingClientRect().top - posicion.top);
+        }
       } catch (e) {
         if (mia !== secuencia) return;
         U.vaciar(resultados);

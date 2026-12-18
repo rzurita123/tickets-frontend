@@ -1013,10 +1013,18 @@
     const hasta = Math.min(op.total, pagina * op.porPagina);
     return h('div', { class: 'paginador' },
       h('span', null, op.total ? 'Mostrando ' + desde + '–' + hasta + ' de ' + U.formatoNumero(op.total) : 'Sin resultados'),
-      paginas > 1 && h('div', { class: 'fila-sm' },
-        h('button', { type: 'button', class: 'btn btn-neutro btn-sm', disabled: pagina <= 1, onClick: () => op.alCambiar(pagina - 1) }, icono('flechaIzq', 'i-sm'), 'Anterior'),
-        h('span', { class: 'chico' }, 'Página ' + pagina + ' de ' + paginas),
-        h('button', { type: 'button', class: 'btn btn-neutro btn-sm', disabled: pagina >= paginas, onClick: () => op.alCambiar(pagina + 1) }, 'Siguiente', icono('flechaDer', 'i-sm'))));
+      (op.tamanos || paginas > 1) && h('div', { class: 'fila-sm' },
+        op.tamanos && h('label', { class: 'chico paginador-cantidad' }, 'Tickets por página',
+          h('select', { value: op.porPagina, onChange: (e) => op.alCambiarCantidad(e.target.value) },
+            op.tamanos.map((n) => h('option', { value: n }, n)))),
+        paginas > 1 && [
+          h('button', { type: 'button', class: 'btn btn-neutro btn-sm', disabled: pagina <= 1, onClick: () => op.alCambiar(pagina - 1) }, icono('flechaIzq', 'i-sm'), 'Anterior'),
+          h('label', { class: 'chico' }, 'Página',
+            h('select', { value: pagina, 'aria-label': 'Número de página', onChange: (e) => op.alCambiar(Number(e.target.value)) },
+              Array.from({ length: paginas }, (_, i) => h('option', { value: i + 1 }, i + 1))),
+            'de ' + paginas),
+          h('button', { type: 'button', class: 'btn btn-neutro btn-sm', disabled: pagina >= paginas, onClick: () => op.alCambiar(pagina + 1) }, 'Siguiente', icono('flechaDer', 'i-sm')),
+        ]));
   }
 
   /** Celda de tabla que en celulares muestra su etiqueta. */

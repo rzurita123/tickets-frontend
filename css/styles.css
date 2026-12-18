@@ -425,6 +425,17 @@ fieldset > legend { margin-bottom: 6px; padding: 0; }
 }
 .paginador > span { line-height: 1.2; }
 .paginador > .fila-sm { margin-left: auto; gap: 5px; }
+.paginador label { display: inline-flex; align-items: center; gap: 6px; }
+.paginador .paginador-cantidad { margin-right: 10px; }
+.paginador select {
+  min-height: 30px; padding: 2px 5px; border: 1px solid var(--borde-control);
+  border-radius: var(--radio-sm); background: var(--superficie); color: var(--tinta);
+  font: inherit; cursor: pointer;
+}
+@media (max-width: 640px) {
+  .paginador > .fila-sm { width: 100%; justify-content: center; }
+  .paginador .paginador-cantidad { flex-basis: 100%; justify-content: center; margin: 0 0 4px; }
+}
 .paginador > .fila-sm .chico { padding: 0 4px; color: var(--azul-texto); font-weight: 600; white-space: nowrap; }
 .paginador > .fila-sm .btn-sm {
   min-height: 28px; padding: 3px 8px; border-color: var(--borde); color: var(--azul-texto); background: var(--superficie);
