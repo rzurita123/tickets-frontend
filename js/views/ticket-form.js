@@ -76,8 +76,10 @@
     // ------------------------------------------------------- Secciones ---
     const chkPrivado = esCliente ? null : h('input', { type: 'checkbox', id: 't-privado', checked: b ? !!b.privado : true });
     const iconoPrivado = esCliente ? null : h('span', { class: 'candado-privado', 'aria-hidden': 'true' });
+    const estadoPrivado = esCliente ? null : h('span', { 'aria-hidden': 'true' });
     function pintarPrivacidad(animar) {
       if (!iconoPrivado) return;
+      estadoPrivado.textContent = chkPrivado.checked ? 'Privado' : 'Público';
       U.vaciar(iconoPrivado).append(ui.icono(chkPrivado.checked ? 'candado' : 'candadoAbierto'));
       iconoPrivado.classList.toggle('es-privado', chkPrivado.checked);
       if (!animar) return;
@@ -122,10 +124,11 @@
     const cardProblema = h('section', { class: 'hoja-seccion pila', 'aria-labelledby': 'sec-problema' },
       h('div', { class: 'cabecera-problema' },
         h('h2', { id: 'sec-problema' }, 'Problema'),
-        esCliente ? null : h('label', { class: 'check check-privado compacto', for: 't-privado', title: 'Marcá esta opción para que sólo ORMEN vea el ticket.' },
+        esCliente ? null : h('label', { class: 'check check-privado compacto', for: 't-privado', title: 'Privado: sólo lo ve ORMEN. Público: también lo ve la localidad.' },
           chkPrivado,
           h('span', { class: 'sr-only' }, 'Ticket privado'),
           iconoPrivado,
+          estadoPrivado,
           h('span', { class: 'info-control', 'aria-hidden': 'true' }, ui.icono('info', 'i-sm')))),
       ui.campo({ nombre: 'titulo', id: 't-titulo', etiqueta: 'Título', requerido: true, control: inTitulo }),
       ui.campo({ nombre: 'descripcion', id: 't-descripcion', etiqueta: 'Descripción', requerido: true, control: inDesc }),
