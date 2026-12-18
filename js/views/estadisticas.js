@@ -17,30 +17,41 @@
   ];
   const DEFECTOS = { periodo: '6m' };
 
-  /** Inicio del período y tramos en que se reparte. */
-  function calcularTramos(periodo, tickets) {
-    const ahora = new Date();
+  // Las URLs anteriores (p. ej. periodo=30d) conservan su período relativo.
+  function rangoActual(q) {
+    if (q.desde || q.hasta) return { desde: q.desde, hasta: q.hasta, texto: App.fechas.texto(q) };
+    const p = PERIODOS.find((x) => x.clave === q.periodo);
+    const hoy = U.inicioDelDia(new Date());
+    if (p.clave === 'todo') return { texto: p.texto };
+    const inicio = p.dias
+      ? new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - p.dias + 1)
+      : new Date(hoy.getFullYear(), hoy.getMonth() - p.meses + 1, 1);
+    return { desde: U.claveDia(inicio), hasta: U.claveDia(hoy), texto: p.texto };
+  }
+
+  function calcularTramos(rango, tickets) {
+    const { desde, hasta } = App.fechas.limites(rango);
+    const fin = rango.hasta ? new Date(hasta - 1) : new Date(Math.max(Date.now(), desde));
+    const inicio = rango.desde ? new Date(desde)
+      : new Date(tickets.reduce((min, t) => Math.min(min, +new Date(t.creadoEn)), +fin));
+    const diario = fin - inicio < 45 * U.DIA;
     const lista = [];
-    if (periodo.dias) {
-      const inicio = U.inicioDelDia(ahora.getTime() - (periodo.dias - 1) * U.DIA);
-      for (let i = 0; i < periodo.dias; i++) {
-        const d = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i);
+    const d = U.inicioDelDia(inicio);
+    if (!diario) d.setDate(1);
+    const largo = fin - inicio > 10 * 366 * U.DIA;
+    // En intervalos muy largos evitamos generar miles de columnas sin datos.
+    const meses = largo && new Set(tickets.map((t) => U.claveMes(t.creadoEn)));
+    while (d <= fin) {
+      if (diario) {
         lista.push({ clave: U.claveDia(d), etiqueta: U.diaMes(d), etiquetaLarga: U.fecha(d) });
+        d.setDate(d.getDate() + 1);
+      } else {
+        const clave = U.claveMes(d);
+        if (!largo || meses.has(clave)) lista.push({ clave, etiqueta: U.capitalizar(U.mesCorto(d)), etiquetaLarga: U.mesLargo(d) });
+        d.setMonth(d.getMonth() + 1);
       }
-      return { desde: inicio.getTime(), grano: 'dia', lista };
     }
-    let n = periodo.meses;
-    if (!n) {
-      const primero = tickets.reduce((min, t) => (t.creadoEn < min ? t.creadoEn : min), ahora.toISOString());
-      const p = new Date(primero);
-      n = (ahora.getFullYear() - p.getFullYear()) * 12 + ahora.getMonth() - p.getMonth() + 1;
-    }
-    const inicio = new Date(ahora.getFullYear(), ahora.getMonth() - (n - 1), 1);
-    for (let i = 0; i < n; i++) {
-      const d = new Date(inicio.getFullYear(), inicio.getMonth() + i, 1);
-      lista.push({ clave: U.claveMes(d), etiqueta: U.capitalizar(U.mesCorto(d)), etiquetaLarga: U.mesLargo(d) });
-    }
-    return { desde: periodo.meses ? inicio.getTime() : 0, grano: 'mes', lista };
+    return { desde, hasta, grano: diario ? 'dia' : 'mes', lista };
   }
 
   App.vistas.estadisticas = function (ctx) {
@@ -52,9 +63,11 @@
     const base = S.ticketsVisibles(u); // nunca incluye borradores
     const q = Object.assign({}, DEFECTOS, ctx.query);
     if (!PERIODOS.some((p) => p.clave === q.periodo)) q.periodo = DEFECTOS.periodo;
+    App.fechas.normalizar(q);
+    if (q.desde || q.hasta) q.periodo = 'todo';
     const vistasTabla = new Set(); // tarjetas que el usuario pasó a tabla
 
-    let T = calcularTramos(PERIODOS.find((p) => p.clave === q.periodo), base);
+    let T = calcularTramos(rangoActual(q), base);
 
     function nombreOperador(id) {
       const o = S.usuario(id);
@@ -91,7 +104,10 @@
 
     // --------------------------------------------------------- Filtros ---
     const ctrl = {};
-    ctrl.periodo = ui.select({ id: 'e-periodo', valor: q.periodo, opciones: PERIODOS.map((p) => ({ valor: p.clave, texto: p.texto })) });
+    const fechas = App.fechas.selector('e-periodo', () => rangoActual(q), (desde, hasta) => {
+      Object.assign(q, { desde, hasta });
+      cambiar('periodo', 'todo');
+    });
     ctrl.loc = ui.select({ id: 'e-loc', vacio: 'Todas las localidades', valor: q.loc, opciones: S.opcionesLocalidades() });
     ctrl.sis = ui.select({ id: 'e-sis', vacio: 'Todos', valor: q.sis, opciones: S.sistemas().map((s) => ({ valor: s.id, texto: s.nombre })) });
     ctrl.sub = h('select', { id: 'e-sub', class: 'control' });
@@ -112,6 +128,7 @@
 
     const ETIQUETAS = { periodo: 'Período', loc: 'Localidad', sis: 'Sistema', sub: 'Subsistema', tp: 'Tipo de problema', op: 'Atiende', estado: 'Estado' };
     const filtros = h('div', { class: 'filtros filtros-grilla', role: 'search', 'aria-label': 'Filtros de estadísticas' },
+      ui.campo({ nombre: 'fechas', id: fechas.control.id, etiqueta: ETIQUETAS.periodo, control: fechas.control }),
       Object.keys(ctrl).map((k) => ui.campo({ nombre: k, id: ctrl[k].id, etiqueta: ETIQUETAS[k], control: ctrl[k] })));
     const activos = h('div', { class: 'fila-sm' });
 
@@ -122,7 +139,7 @@
 
     function sincronizar() {
       const limpio = {};
-      ['periodo'].concat(CLAVES, ['p']).forEach((k) => {
+      ['periodo', 'desde', 'hasta'].concat(CLAVES, ['p']).forEach((k) => {
         if (q[k] && q[k] !== DEFECTOS[k] && !(k === 'p' && Number(q[k]) <= 1)) limpio[k] = q[k];
       });
       App.router.actualizarQuery(limpio);
@@ -134,7 +151,7 @@
       if (k === 'sis') q.sub = '';
       if (k === 'sub' && v) { const x = S.subsistema(v); if (x) q.sis = x.sistemaId; }
       if (k === 'periodo') {
-        T = calcularTramos(PERIODOS.find((p) => p.clave === q.periodo), base);
+        T = calcularTramos(rangoActual(q), base);
         q.tramo = '';
       }
       q.p = '';
@@ -229,7 +246,7 @@
     }
 
     function tarjetaFecha(enPeriodo) {
-      const periodo = PERIODOS.find((p) => p.clave === q.periodo);
+      const periodo = rangoActual(q);
       const lista = filtrar(enPeriodo, ['tramo']);
       const m = U.contarPor(lista, DIM.tramo.valor);
       const datos = T.lista.map((b) => Object.assign({}, b, { valor: m.get(b.clave) || 0 }));
@@ -251,7 +268,7 @@
       const enCurso = filtrados.filter((t) => D.ESTADOS_ACTIVOS.includes(t.estado)).length;
       const cerrados = cuenta('CERRADO');
       const conCatalogo = filtrados.filter((t) => t.estado === 'CERRADO' && t.solucion && t.solucion.solucionCatalogoId).length;
-      const periodo = PERIODOS.find((p) => p.clave === q.periodo);
+      const periodo = rangoActual(q);
       const lista = [
         C.mosaico({ etiqueta: 'Tickets registrados', icono: 'ticket', valor: filtrados.length, detalle: q.tramo ? DIM.tramo.nombre(q.tramo) : periodo.texto }),
         C.mosaico({ etiqueta: 'Activos', icono: 'reloj', valor: enCurso, detalle: [U.plural(cuenta('ABIERTO'), 'abierto', 'abiertos'), U.plural(cuenta('EN_PROCESO'), 'en curso', 'en curso'), U.plural(cuenta('BLOQUEADO'), 'bloqueado', 'bloqueados'), U.plural(filtrados.filter((t) => t.elevadoA && D.ESTADOS_ACTIVOS.includes(t.estado)).length, 'elevado', 'elevados')].join(' · ') }),
@@ -347,7 +364,10 @@
     // --------------------------------------------------------- Pintar ---
     function pintar(foco) {
       pintarActivos();
-      const enPeriodo = base.filter((t) => new Date(t.creadoEn).getTime() >= T.desde);
+      const enPeriodo = base.filter((t) => {
+        const fecha = new Date(t.creadoEn).getTime();
+        return fecha >= T.desde && fecha < T.hasta;
+      });
       const filtrados = filtrar(enPeriodo);
       const sub = (excepto) => filtrar(enPeriodo, excepto);
 
