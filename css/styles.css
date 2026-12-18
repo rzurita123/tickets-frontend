@@ -725,6 +725,18 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
 
 /* ---------- Estadísticas ---------- */
 .grid-graficos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid-graficos > :only-child { grid-column: 1 / -1; }
+.opciones-estadisticas {
+  display: grid; gap: 14px; align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+}
+.opciones-estadisticas fieldset {
+  min-width: 0; margin: 0; padding: 6px 14px 12px;
+  border: 1px solid var(--borde); border-radius: var(--radio-sm);
+}
+.opciones-estadisticas legend { color: var(--azul-profundo); font-weight: 600; padding: 0 6px; }
+.opciones-estadisticas .check { display: flex; padding: 6px; border-radius: var(--radio-sm); }
+.opciones-estadisticas .check:hover { background: var(--azul-muy-claro); }
 .grafico-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .grafico-card .cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .grafico-card .cabeza h3 { font-size: 16px; }
@@ -1108,6 +1120,10 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
 /* Filtros en grilla pareja (estadísticas) */
 .filtros.filtros-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 0; }
 .filtros.filtros-grilla .campo { min-width: 0; }
+.filtros-grilla > .btn-personalizar {
+  min-height: 46px; width: 100%; padding-inline: 8px;
+  align-self: end; justify-content: center;
+}
 .filtros-grilla [data-campo="fechas"] { grid-column: span 2; }
 .control.fecha-abrir { display: flex; align-items: center; gap: 9px; cursor: pointer; text-align: left; }
 .fecha-abrir .icono { color: var(--azul); flex-shrink: 0; }

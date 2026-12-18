@@ -17,6 +17,24 @@
   ];
   const DEFECTOS = { periodo: '6m' };
 
+  const SECCIONES = {
+    'Resumen': {
+      registrados: 'Tickets registrados', activos: 'Activos', cerrados: 'Cerrados',
+      reutilizados: 'Resueltos con solución reutilizable',
+    },
+    'Tiempos de atención': {
+      promedio: 'Resolución promedio', mediana: 'Resolución mediana',
+      demorados: 'Activos hace más de 3 días', antiguo: 'Abierto hace más tiempo',
+      promedioSis: 'Resolución promedio por sistema', antiguedad: 'Antigüedad de los tickets activos',
+    },
+    'Volumen y clasificación': {
+      fecha: 'Tickets registrados por fecha', estado: 'Estado actual', sis: 'Por sistema',
+      sub: 'Por subsistema', tp: 'Por tipo de problema', op: 'Por operador',
+      loc: 'Por localidad', sol: 'Soluciones reutilizables más usadas',
+    },
+    'Detalle': { detalle: 'Tickets del filtro' },
+  };
+
   // Las URLs anteriores (p. ej. periodo=30d) conservan su período relativo.
   function rangoActual(q) {
     if (q.desde || q.hasta) return { desde: q.desde, hasta: q.hasta, texto: App.fechas.texto(q) };
@@ -60,6 +78,63 @@
     const ui = App.ui;
     const C = App.comun;
     const u = ctx.usuario;
+    const claveVista = 'ormen:estadisticas:ocultas:' + u.id;
+    let ocultas = new Set();
+    try {
+      const guardadas = JSON.parse(localStorage.getItem(claveVista));
+      if (Array.isArray(guardadas)) ocultas = new Set(guardadas);
+    } catch { /* Si el navegador bloquea el almacenamiento, se muestran todas. */ }
+    const visible = (id) => !ocultas.has(id);
+
+    function personalizar() {
+      const casillas = new Map();
+      const resumen = h('span', { class: 'chico suave', 'aria-live': 'polite' });
+      function contarVisibles() {
+        const n = Array.from(casillas.values()).filter((c) => c.checked).length;
+        resumen.textContent = n + ' de ' + casillas.size + ' visibles';
+      }
+      function marcarTodas(valor) {
+        casillas.forEach((c) => { c.checked = valor; });
+        contarVisibles();
+      }
+      const grupos = Object.entries(SECCIONES).map(([titulo, opciones]) =>
+        h('fieldset', null, h('legend', null, titulo),
+          Object.entries(opciones).map(([id, nombre]) => {
+            const casilla = h('input', { type: 'checkbox', checked: visible(id), onChange: contarVisibles });
+            casillas.set(id, casilla);
+            return h('label', { class: 'check' }, casilla, nombre);
+          })));
+      contarVisibles();
+      ui.modal({
+        titulo: 'Personalizar estadísticas', tamano: 'ancho',
+        cuerpo: [
+          h('p', { class: 'chico suave' }, 'Marcá las estadísticas que querés ver. Tu selección se guarda para tu usuario en este navegador.'),
+          h('div', { class: 'fila-entre' }, resumen, h('div', { class: 'fila-sm' },
+            h('button', { type: 'button', class: 'enlace-boton chico', onClick: () => marcarTodas(true) }, 'Mostrar todas'),
+            h('button', { type: 'button', class: 'enlace-boton chico', onClick: () => marcarTodas(false) }, 'Ocultar todas'))),
+          h('div', { class: 'opciones-estadisticas' }, grupos),
+        ],
+        acciones: [
+          { texto: 'Cancelar' },
+          { texto: 'Guardar selección', clase: 'btn-primario', fn: () => {
+            ocultas = new Set();
+            casillas.forEach((c, id) => { if (!c.checked) ocultas.add(id); });
+            try {
+              localStorage.setItem(claveVista, JSON.stringify([...ocultas]));
+            } catch {
+              ui.toast('La selección se aplicó, pero el navegador no permitió guardarla.', { tipo: 'aviso' });
+            }
+            pintar();
+          } },
+        ],
+      });
+    }
+
+    function botonPersonalizar() {
+      return h('button', { type: 'button', class: 'btn btn-secundario btn-personalizar', onClick: personalizar, 'aria-haspopup': 'dialog' },
+        ui.icono('ajustes', 'i-sm'), 'Personalizar');
+    }
+
     const base = S.ticketsVisibles(u); // nunca incluye borradores
     const q = Object.assign({}, DEFECTOS, ctx.query);
     if (!PERIODOS.some((p) => p.clave === q.periodo)) q.periodo = DEFECTOS.periodo;
@@ -129,7 +204,8 @@
     const ETIQUETAS = { periodo: 'Período', loc: 'Localidad', sis: 'Sistema', sub: 'Subsistema', tp: 'Tipo de problema', op: 'Atiende', estado: 'Estado' };
     const filtros = h('div', { class: 'filtros filtros-grilla', role: 'search', 'aria-label': 'Filtros de estadísticas' },
       ui.campo({ nombre: 'fechas', id: fechas.control.id, etiqueta: ETIQUETAS.periodo, control: fechas.control }),
-      Object.keys(ctrl).map((k) => ui.campo({ nombre: k, id: ctrl[k].id, etiqueta: ETIQUETAS[k], control: ctrl[k] })));
+      Object.keys(ctrl).map((k) => ui.campo({ nombre: k, id: ctrl[k].id, etiqueta: ETIQUETAS[k], control: ctrl[k] })),
+      botonPersonalizar());
     const activos = h('div', { class: 'fila-sm' });
 
     function actualizarControles() {
@@ -227,6 +303,7 @@
     }
 
     function tarjetaBarras(op) {
+      if (!visible(op.clave)) return null;
       const total = op.total != null ? op.total : op.datos.reduce((a, d) => a + d.valor, 0);
       const hayDatos = op.datos.some((d) => d.valor > 0);
       return App.charts.tarjeta({
@@ -263,6 +340,11 @@
       });
     }
 
+    function grupo(clase, ...elementos) {
+      const visibles = elementos.flat().filter(Boolean);
+      return visibles.length ? h('div', { class: clase }, visibles) : null;
+    }
+
     function indicadores(filtrados) {
       const cuenta = (e) => filtrados.filter((t) => t.estado === e).length;
       const enCurso = filtrados.filter((t) => D.ESTADOS_ACTIVOS.includes(t.estado)).length;
@@ -270,12 +352,12 @@
       const conCatalogo = filtrados.filter((t) => t.estado === 'CERRADO' && t.solucion && t.solucion.solucionCatalogoId).length;
       const periodo = rangoActual(q);
       const lista = [
-        C.mosaico({ etiqueta: 'Tickets registrados', icono: 'ticket', valor: filtrados.length, detalle: q.tramo ? DIM.tramo.nombre(q.tramo) : periodo.texto }),
-        C.mosaico({ etiqueta: 'Activos', icono: 'reloj', valor: enCurso, detalle: [U.plural(cuenta('ABIERTO'), 'abierto', 'abiertos'), U.plural(cuenta('EN_PROCESO'), 'en curso', 'en curso'), U.plural(cuenta('BLOQUEADO'), 'bloqueado', 'bloqueados'), U.plural(filtrados.filter((t) => t.elevadoA && D.ESTADOS_ACTIVOS.includes(t.estado)).length, 'elevado', 'elevados')].join(' · ') }),
-        C.mosaico({ etiqueta: 'Cerrados', icono: 'check', valor: cerrados, detalle: U.porcentaje(cerrados, filtrados.length) + ' de los registrados' }),
-        C.mosaico({ etiqueta: 'Resueltos con solución reutilizable', icono: 'libro', valor: conCatalogo, detalle: U.porcentaje(conCatalogo, cerrados) + ' de los cerrados' }),
+        visible('registrados') && C.mosaico({ etiqueta: 'Tickets registrados', icono: 'ticket', valor: filtrados.length, detalle: q.tramo ? DIM.tramo.nombre(q.tramo) : periodo.texto }),
+        visible('activos') && C.mosaico({ etiqueta: 'Activos', icono: 'reloj', valor: enCurso, detalle: [U.plural(cuenta('ABIERTO'), 'abierto', 'abiertos'), U.plural(cuenta('EN_PROCESO'), 'en curso', 'en curso'), U.plural(cuenta('BLOQUEADO'), 'bloqueado', 'bloqueados'), U.plural(filtrados.filter((t) => t.elevadoA && D.ESTADOS_ACTIVOS.includes(t.estado)).length, 'elevado', 'elevados')].join(' · ') }),
+        visible('cerrados') && C.mosaico({ etiqueta: 'Cerrados', icono: 'check', valor: cerrados, detalle: U.porcentaje(cerrados, filtrados.length) + ' de los registrados' }),
+        visible('reutilizados') && C.mosaico({ etiqueta: 'Resueltos con solución reutilizable', icono: 'libro', valor: conCatalogo, detalle: U.porcentaje(conCatalogo, cerrados) + ' de los cerrados' }),
       ];
-      return h('div', { class: 'mosaicos', 'aria-live': 'polite' }, lista);
+      return lista.some(Boolean) ? h('div', { class: 'mosaicos', 'aria-live': 'polite' }, lista) : null;
     }
 
     /** Tiempos de atención del filtro. */
@@ -298,28 +380,29 @@
       const TRAMOS = [['menos-1', 'Menos de 1 día', 0, U.DIA], ['1-3', '1 a 3 días', U.DIA, 3 * U.DIA], ['3-7', '3 a 7 días', 3 * U.DIA, 7 * U.DIA], ['mas-7', 'Más de 7 días', 7 * U.DIA, Infinity]];
       const datosAntig = TRAMOS.map(([clave, etiqueta, desde, hasta]) => ({ clave, etiqueta, valor: enCurso.filter((t) => { const d = S.duracionTicket(t); return d >= desde && d < hasta; }).length }));
 
-      return h('section', { class: 'pila', 'aria-labelledby': 'sec-tiempos' },
+      const seccion = h('section', { class: 'pila', 'aria-labelledby': 'sec-tiempos' },
         h('h2', { id: 'sec-tiempos', class: 'titulo-seccion' }, 'Tiempos de atención'),
-        h('div', { class: 'mosaicos' },
-          C.mosaico({ etiqueta: 'Resolución promedio', icono: 'historial', valor: ms.length ? U.duracionCorta(promedio) : '—', detalle: U.plural(ms.length, 'ticket resuelto', 'tickets resueltos') + ' (sin los registrados ya resueltos)' }),
-          C.mosaico({ etiqueta: 'Resolución mediana', icono: 'historial', valor: ms.length ? U.duracionCorta(mediana) : '—', detalle: 'La mitad se resolvió en menos de eso' }),
-          C.mosaico({ etiqueta: 'Activos hace más de 3 días', icono: 'alerta', valor: demorados.length, tono: demorados.length ? 'rojo' : null, detalle: 'de ' + U.plural(enCurso.length, 'ticket activo', 'tickets activos') }),
-          C.mosaico({ etiqueta: 'Abierto hace más tiempo', icono: 'reloj', valor: masAntiguo ? U.duracionCorta(S.duracionTicket(masAntiguo)) : '—', detalle: masAntiguo ? '#' + masAntiguo.numero + ' · ' + S.nombre('localidades', masAntiguo.localidadId) : 'No hay tickets activos', href: masAntiguo ? '#/tickets/' + masAntiguo.numero : null })),
-        h('div', { class: 'grid-graficos' },
-          App.charts.tarjeta({
+        grupo('mosaicos',
+          visible('promedio') && C.mosaico({ etiqueta: 'Resolución promedio', icono: 'historial', valor: ms.length ? U.duracionCorta(promedio) : '—', detalle: U.plural(ms.length, 'ticket resuelto', 'tickets resueltos') + ' (sin los registrados ya resueltos)' }),
+          visible('mediana') && C.mosaico({ etiqueta: 'Resolución mediana', icono: 'historial', valor: ms.length ? U.duracionCorta(mediana) : '—', detalle: 'La mitad se resolvió en menos de eso' }),
+          visible('demorados') && C.mosaico({ etiqueta: 'Activos hace más de 3 días', icono: 'alerta', valor: demorados.length, tono: demorados.length ? 'rojo' : null, detalle: 'de ' + U.plural(enCurso.length, 'ticket activo', 'tickets activos') }),
+          visible('antiguo') && C.mosaico({ etiqueta: 'Abierto hace más tiempo', icono: 'reloj', valor: masAntiguo ? U.duracionCorta(S.duracionTicket(masAntiguo)) : '—', detalle: masAntiguo ? '#' + masAntiguo.numero + ' · ' + S.nombre('localidades', masAntiguo.localidadId) : 'No hay tickets activos', href: masAntiguo ? '#/tickets/' + masAntiguo.numero : null })),
+        grupo('grid-graficos',
+          visible('promedioSis') && App.charts.tarjeta({
             titulo: 'Resolución promedio por sistema',
             descripcion: 'En horas, desde que se crea hasta que se cierra',
             grafico: App.charts.barras({ titulo: 'Resolución promedio por sistema', datos: datosSis, total: 0, unidad: ['hora', 'horas'], seleccion: q.sis || null, alSeleccionar: (v) => cambiar('sis', v) }),
             tabla: { columnas: ['Sistema', 'Promedio', 'Tickets resueltos'], filas: datosSis.map((d) => [d.etiqueta, U.duracionCorta(d.valor * U.HORA), U.formatoNumero(d.n)]) },
             vacio: datosSis.length ? null : h('p', { class: 'chico suave' }, 'No hay tickets resueltos con estos filtros.'),
           }),
-          App.charts.tarjeta({
+          visible('antiguedad') && App.charts.tarjeta({
             titulo: 'Antigüedad de los tickets activos',
             descripcion: 'Cuánto hace que están abiertos',
             grafico: App.charts.barras({ titulo: 'Antigüedad de los tickets activos', datos: datosAntig, total: enCurso.length }),
             tabla: { columnas: ['Antigüedad', 'Tickets'], filas: datosAntig.map((d) => [d.etiqueta, U.formatoNumero(d.valor)]) },
             vacio: enCurso.length ? null : h('p', { class: 'chico suave' }, 'No hay tickets activos con estos filtros.'),
           })));
+      return seccion.childElementCount > 1 ? seccion : null;
     }
 
     function tarjetaDetalle(filtrados) {
@@ -416,19 +499,26 @@
           textoVacio: 'Ninguna resolución de este filtro usó una solución reutilizable.',
         }));
 
-      U.vaciar(cuerpo).append(
+      const graficos = grupo('grid-graficos', visible('fecha') && tarjetaFecha(enPeriodo), tarjetas);
+      const bloques = [
         indicadores(filtrados),
         tiempos(filtrados),
-        h('h2', { class: 'titulo-seccion' }, 'Volumen y clasificación'),
-        h('div', { class: 'grid-graficos' }, tarjetaFecha(enPeriodo), tarjetas),
-        tarjetaDetalle(filtrados));
+        graficos && h('h2', { class: 'titulo-seccion' }, 'Volumen y clasificación'),
+        graficos,
+        visible('detalle') && tarjetaDetalle(filtrados),
+      ].filter(Boolean);
+      U.vaciar(cuerpo).append(...bloques);
+      if (!bloques.length) cuerpo.append(ui.vacio({
+        icono: 'ojo', titulo: 'Todas las estadísticas están ocultas',
+        accion: botonPersonalizar(),
+      }));
       restaurarFoco(foco);
     }
 
     pintar();
 
     return h('div', { class: 'pila-lg' },
-      ui.cabecera({ titulo: 'Estadísticas' }),
+      h('h1', { id: 'titulo-pagina', tabindex: '-1', class: 'sr-only' }, 'Estadísticas'),
       h('section', { class: 'card pila-sm', 'aria-label': 'Filtros' }, filtros, activos),
       cuerpo);
   };
