@@ -47,7 +47,9 @@
 
   function enlaceNav(item, ruta, movil) {
     const activo = item.activo(ruta);
-    return h('a', { href: item.href, 'aria-current': activo ? 'page' : null },
+    const tecla = { '#/tickets': 'T', '#/tickets/nuevo': 'N', '#/buscar': 'B' }[item.href];
+    return h('a', { href: item.href, 'aria-current': activo ? 'page' : null,
+      title: tecla && item.texto + ' (Alt + ' + tecla + ')', 'aria-keyshortcuts': tecla && 'Alt+' + tecla },
       movil ? App.ui.icono(item.icono) : null,
       item.texto,
       item.contador ? h('span', { class: 'contador', title: item.contadorTitulo }, h('span', { 'aria-hidden': 'true' }, item.contador), h('span', { class: 'sr-only' }, ' (' + item.contadorTitulo + ')')) : null);
@@ -88,6 +90,25 @@
     menu.addEventListener('click', (e) => { if (e.target.closest('a, button')) cerrarMenus(); });
   }
 
+  function mostrarAtajos(u) {
+    function fila(accion, modificador, tecla, detalle) {
+      return h('div', { class: 'atajo-fila' },
+        h('div', null, h('strong', null, accion), detalle && h('p', { class: 'chico suave' }, detalle)),
+        h('span', null, h('kbd', null, modificador), ' + ', h('kbd', null, tecla)));
+    }
+    App.ui.modal({
+      titulo: 'Atajos de teclado',
+      cuerpo: [
+        h('div', { class: 'atajos-lista' },
+          App.auth.puede('tickets.crear', u) && fila('Crear ticket', 'Alt', 'N'),
+          fila(u.rol === 'CLIENTE' ? 'Buscar tickets' : 'Buscar tickets o soluciones', 'Alt', 'B'),
+          fila('Ir al listado de tickets', 'Alt', 'T'),
+          App.auth.puede('borradores', u) && fila('Guardar borrador', 'Ctrl', 'S', 'Al crear un ticket o continuar un borrador.')),
+      ],
+      acciones: [{ texto: 'Entendido', clase: 'btn-primario' }],
+    });
+  }
+
   function menuUsuario(u) {
     const S = App.store;
     const detalle = u.rol === 'CLIENTE' ? S.nombre('localidades', u.localidadId) : u.cargo || App.ui.nombreRol(u);
@@ -96,15 +117,15 @@
       h('span', { class: 'datos' }, h('span', { class: 'nombre' }, u.nombre), h('span', { class: 'rol' }, App.ui.nombreRol(u) + ' · ' + detalle)),
       App.ui.icono('abajo', 'i-sm'));
     const menu = h('div', { class: 'menu', id: 'menu-usuario' },
-      h('div', { class: 'menu-cabecera' },
-        h('div', { class: 'fuerte' }, u.nombre),
-        h('div', { class: 'chico suave' }, App.ui.nombreRol(u) + ' · ' + detalle),
-        h('div', { class: 'muy-chico suave' }, u.email)),
+      u.email && h('div', { class: 'menu-cabecera chico suave' }, u.email),
       u.rol === 'ADMINISTRADOR' ? h('a', { href: '#/catalogos' }, App.ui.icono('capas'), 'Catálogos') : null,
       h('a', { href: '#/correos' }, App.ui.icono('correo'), 'Correos enviados'),
-      h('div', { class: 'sep', role: 'separator' }),
+      h('button', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => {
+        cerrarMenus();
+        boton.focus();
+        mostrarAtajos(u);
+      } }, App.ui.icono('info'), 'Atajos de teclado'),
       h('button', { type: 'button', onClick: () => { App.auth.salir(); App.router.ir('/ingresar', { reemplazar: true }); } }, App.ui.icono('usuarios'), 'Cambiar de usuario'),
-      h('div', { class: 'sep', role: 'separator' }),
       h('button', { type: 'button', onClick: () => { App.auth.salir(); App.ui.toast('Cerraste la sesión.'); App.router.ir('/ingresar', { reemplazar: true }); } }, App.ui.icono('salir'), 'Cerrar sesión'));
     botonMenu(boton, menu);
     return h('div', { class: 'desplegable' }, boton, menu);
@@ -113,7 +134,8 @@
   /** Buscador general: tickets para todos y, para ORMEN, también soluciones. */
   function buscadorGlobal(u, ctx) {
     const texto = u.rol === 'CLIENTE' ? 'Buscar tickets' : 'Buscar tickets o soluciones';
-    const input = h('input', { type: 'search', placeholder: texto, 'aria-label': texto, value: ctx.ruta === '/buscar' ? ctx.query.q || '' : '' });
+    const input = h('input', { type: 'search', placeholder: texto, 'aria-label': texto, title: texto + ' (Alt + B)',
+      'aria-keyshortcuts': 'Alt+B', value: ctx.ruta === '/buscar' ? ctx.query.q || '' : '' });
     const form = h('form', { class: 'buscador-barra solo-escritorio', role: 'search' }, App.ui.icono('buscar', 'i-sm'), input);
     form.addEventListener('submit', (e) => { e.preventDefault(); App.buscar.ir(input.value); });
     return form;
@@ -131,7 +153,8 @@
     const acciones = h('div', { class: 'barra-acciones' });
     // «Crear ticket» está siempre en la barra.
     if (App.auth.puede('tickets.crear', u) && ruta !== '/tickets/nuevo') {
-      acciones.append(h('a', { class: 'btn btn-primario btn-sm solo-escritorio', href: '#/tickets/nuevo' }, App.ui.icono('mas', 'i-sm'), 'Crear ticket'));
+      acciones.append(h('a', { class: 'btn btn-primario btn-sm solo-escritorio', href: '#/tickets/nuevo',
+        title: 'Crear ticket (Alt + N)', 'aria-keyshortcuts': 'Alt+N' }, App.ui.icono('mas', 'i-sm'), 'Crear ticket'));
     }
     acciones.append(menuUsuario(u));
     const movil = h('nav', { class: 'menu-movil', id: 'menu-movil', 'aria-label': 'Principal' }, items.map((i) => enlaceNav(i, ruta, true)));
@@ -162,6 +185,42 @@
     if (e.key !== 'Escape') return;
     const abierto = U.$$('[data-menu-boton][aria-expanded="true"]')[0];
     if (abierto) { cerrarMenus(); abierto.focus(); }
+  });
+
+  function enfocarBuscador() {
+    const input = Array.from(document.querySelectorAll('.buscador-barra input, #buscar-todo'))
+      .find((el) => el.getClientRects().length);
+    if (!input) return false;
+    input.focus();
+    input.select();
+    return true;
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing || e.shiftKey || e.metaKey || e.ctrlKey === e.altKey) return;
+    const tecla = e.key.toLowerCase();
+    if (e.ctrlKey ? tecla !== 's' : !['n', 'b', 't'].includes(tecla)) return;
+    if (document.querySelector('.modal-fondo') || !document.getElementById('contenido')) return;
+    const usuario = App.auth.usuarioActual();
+    if (!usuario) return;
+
+    if (tecla === 's') {
+      const guardar = document.getElementById('guardar-borrador');
+      if (!guardar || !App.auth.puede('borradores', usuario)) return;
+      e.preventDefault();
+      if (e.repeat || guardar.disabled) return;
+      guardar.click();
+      return;
+    }
+
+    if (tecla === 'n' && !App.auth.puede('tickets.crear', usuario)) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    cerrarMenus();
+    const ruta = App.router.actual.ruta;
+    if (tecla === 'b' && enfocarBuscador()) return;
+    const destino = { n: '/tickets/nuevo', t: '/tickets', b: '/buscar' }[tecla];
+    if (ruta !== destino) App.router.ir(destino);
   });
 
   App.layout = { montar };

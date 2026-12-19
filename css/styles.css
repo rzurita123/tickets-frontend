@@ -177,7 +177,8 @@ h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
   background: transparent; border: 1px solid transparent; border-radius: 999px; text-align: left; color: #fff;
 }
 .boton-usuario:hover { background: rgba(255, 255, 255, .1); }
-.boton-usuario .datos { display: flex; flex-direction: column; line-height: 1.15; }
+.boton-usuario .datos { display: flex; flex-direction: column; line-height: 1.15; max-width: 170px; }
+.boton-usuario .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .boton-usuario .nombre { font-size: 14.5px; font-weight: 600; color: #fff; }
 .boton-usuario .rol { font-size: 12.5px; color: rgba(255, 255, 255, .72); white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .barra .avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
@@ -188,6 +189,15 @@ h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
 
 /* Menú desplegable */
 .desplegable { position: relative; }
+.atajo-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; }
+.atajo-fila + .atajo-fila { border-top: 1px solid var(--borde-suave); }
+.atajo-fila > span { white-space: nowrap; color: var(--texto-suave); }
+.atajo-fila p { margin: 4px 0 0; }
+.atajos-lista kbd {
+  display: inline-block; min-width: 30px; padding: 4px 8px; text-align: center;
+  color: var(--azul-profundo); background: var(--superficie-2); border: 1px solid var(--borde-control);
+  border-bottom-width: 2px; border-radius: 6px; font-family: inherit; font-size: 14px; font-weight: 600;
+}
 .menu {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 40;
   min-width: 260px; background: var(--superficie); border: 1px solid var(--borde);
@@ -199,7 +209,7 @@ h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
   background: transparent; border: 0; border-radius: var(--radio-sm); color: var(--texto); font-size: 14.5px; text-align: left;
 }
 .menu button:hover, .menu a:hover { background: var(--superficie-2); text-decoration: none; color: var(--tinta); }
-.menu .sep { height: 1px; background: var(--borde-suave); margin: 6px 0; }
+.menu button, .menu a { line-height: 22px; }
 
 /* ---------- Contenido ---------- */
 .main { padding: 28px 0 64px; min-height: calc(100vh - var(--alto-barra)); outline: none; }
@@ -821,7 +831,6 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
 @media (max-width: 1180px) {
   .dos-columnas-anchas { grid-template-columns: minmax(0, 1fr) 380px; }
   .marca-sistema, .marca-sep { display: none; }
-  .boton-usuario .datos { display: none; }
 }
 @media (max-width: 1020px) {
   .dos-columnas, .dos-columnas-anchas { grid-template-columns: minmax(0, 1fr); }
@@ -846,7 +855,6 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
   .menu-movil[hidden] { display: none !important; }
   .menu-movil a { display: flex; align-items: center; gap: 10px; padding: 12px 8px; font-weight: 600; color: var(--texto); border-bottom: 1px solid var(--borde-suave); }
   .menu-movil a[aria-current="page"] { color: var(--azul-texto); }
-  .boton-usuario .datos { display: none; }
   .solo-escritorio { display: none; }
 }
 @media (max-width: 760px) {
@@ -1228,14 +1236,24 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
 /* Con el buscador en la barra, el subtítulo de la marca se oculta antes. */
 @media (max-width: 1680px) {
   .barra .marca-sistema, .barra .marca-sep { display: none; }
-  /* El nombre del usuario sigue en su menú; en la barra queda el avatar. */
-  .boton-usuario .datos { display: none; }
 }
 @media (max-width: 1360px) {
   .nav a { padding: 0 11px; }
 }
-@media (max-width: 1280px) {
+@media (max-width: 1460px) {
   .barra .fecha-header { display: none; }
+}
+@media (min-width: 1101px) and (max-width: 1280px) {
+  .barra-interior { gap: 12px; padding-inline: 16px; }
+  .nav a { padding-inline: 7px; }
+  .boton-usuario .datos { max-width: 145px; }
+}
+@media (max-width: 520px) {
+  .barra-interior, .barra-acciones { gap: 4px; }
+  .boton-usuario { padding-inline: 4px; gap: 4px; }
+  .boton-usuario .datos { max-width: min(170px, 100vw - 210px); }
+  .boton-usuario .avatar { display: none; }
+  #menu-usuario { min-width: min(260px, 100vw - 84px); overflow-wrap: anywhere; }
 }
 
 /* Inicio del administrador: soluciones por aprobar */
