@@ -60,8 +60,11 @@
       ticket: {
         th: 'Ticket',
         td: (t) => ui.celda('Ticket', h('div', { class: 'titulo-celda' },
-          h('a', { href: '#/tickets/' + t.numero, title: o.truncarTitulo && t.titulo.length >= 30 ? t.titulo : null }, o.truncarTitulo && t.titulo.length >= 30 ? U.truncar(t.titulo, 30) : t.titulo),
-          h('span', { class: 'sub' }, o.detalleTicket ? o.detalleTicket(t) : [clasificacionCorta(t), t.registroDirecto ? ' · Registrado ya resuelto' : '', marcas(t)])), 'sin-label'),
+          h('a', { href: '#/tickets/' + t.numero, title: t.titulo }, o.truncarTitulo && t.titulo.length >= 30 ? U.truncar(t.titulo, 30) : t.titulo),
+          h('span', { class: 'sub' }, o.detalleTicket ? o.detalleTicket(t) : [
+            h('span', { class: 'clasificacion-fila' }, clasificacionCorta(t)),
+            t.registroDirecto ? ' · Registrado ya resuelto' : '', marcas(t),
+          ])), 'sin-label'),
       },
       localidad: { th: 'Localidad', td: (t) => ui.celda('Localidad', S.nombre('localidades', t.localidadId)) },
       creador: { th: 'Creado por', td: (t) => { const u = S.usuario(t.creadoPorId); return ui.celda('Creado por', u ? (u.rol === 'CLIENTE' ? u.nombre : u.nombre + ' (Mesa de ayuda)') : '—'); } },
@@ -82,7 +85,7 @@
       });
       return tr;
     });
-    return h('div', { class: 'tabla-envoltura' }, h('table', { class: 'tabla responsive lista-tickets' },
+    return h('div', { class: ['tabla-envoltura', o.clase] }, h('table', { class: 'tabla responsive lista-tickets' },
       o.caption && h('caption', { class: 'sr-only' }, o.caption),
       h('thead', null, h('tr', null, columnas.map((c) => h('th', { scope: 'col' }, def[c].th)))),
       h('tbody', null, filas)));
@@ -96,6 +99,13 @@
       op.detalle && h('span', { class: 'detalle' }, op.detalle));
   }
 
+  function contadorCola(p, clase) {
+    const total = U.formatoNumero(p.cuenta);
+    if (!p.href) return h('span', { class: clase }, total);
+    const texto = 'Ver ' + U.plural(p.cuenta, 'ticket abierto', 'tickets abiertos');
+    return h('a', { class: clase, href: p.href, title: texto, 'aria-label': texto }, total);
+  }
+
   /** Cola de trabajo: pestañas con contador y lista. */
   function cola(op) {
     const pestanas = op.pestanas;
@@ -104,8 +114,11 @@
     const botones = pestanas.map((p) => h('button', {
       type: 'button', role: 'tab', id: op.id + '-' + p.clave, 'aria-controls': op.id + '-panel', dataset: { clave: p.clave, tono: p.tono || null },
       onClick: () => elegir(p.clave),
-    }, h('span', null, p.texto), h('span', { class: 'cuenta' }, U.formatoNumero(p.cuenta))));
-    const lista = h('div', { class: 'cola-pestanas', role: 'tablist', 'aria-label': op.etiqueta || 'Cola de trabajo' }, botones);
+    }, h('span', null, p.texto), !p.href && contadorCola(p, 'cuenta')));
+    const lista = h('div', { class: 'cola-pestanas', role: 'tablist', 'aria-label': op.etiqueta || 'Cola de trabajo' },
+      pestanas.map((p, i) => p.href
+        ? h('div', { class: 'pestana-con-enlace', role: 'presentation' }, botones[i], contadorCola(p, 'cuenta'))
+        : botones[i]));
     lista.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       const i = pestanas.findIndex((p) => p.clave === activa);
@@ -165,5 +178,5 @@
     }));
   };
 
-  App.comun = { ORDENES, ORDEN_CRITICIDAD, enlaceTicket, clasificacionCorta, atiende, tablaTickets, nombreTicket, mosaico, cola };
+  App.comun = { ORDENES, ORDEN_CRITICIDAD, enlaceTicket, clasificacionCorta, atiende, tablaTickets, nombreTicket, mosaico, cola, contadorCola };
 })(window.App = window.App || {});

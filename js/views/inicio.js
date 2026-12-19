@@ -195,7 +195,6 @@
       };
     }
 
-    const pie = (n, href) => (n > 12 ? h('div', { class: 'cola-pie' }, verTodos(href, 'Ver los ' + n)) : null);
 
     // Favoritos: primero tickets, después soluciones.
     const tablaSolucionesFav = (soluciones) => h('div', { class: 'tabla-envoltura' }, h('table', { class: 'tabla responsive' },
@@ -239,11 +238,13 @@
       // Lo principal es lo que nadie tomó todavía, de cualquier localidad.
       {
         clave: 'pendientes', texto: 'Abiertos', cuenta: pendientes.length, tono: 'dorado',
+        href: '#/tickets?estado=ABIERTO',
         contenido: () => (pendientes.length
           ? (() => { const pag = pagina(pendientes, 'pPendientes'); return [C.tablaTickets(pag.items, ['numero', 'ticket', 'localidad', 'criticidad', 'duracion', 'accion'], {
             caption: 'Tickets abiertos: nadie de Mesa de ayuda los tomó',
+            clase: 'tabla-abiertos',
             accion: (t) => h('button', { type: 'button', class: 'btn btn-secundario btn-sm', onClick: () => tomar(t) }, ui.icono('asignar', 'i-sm'), 'Tomar'),
-          }), pag.control, pie(pendientes.length, '#/tickets?estado=ABIERTO')]; })()
+          }), pag.control]; })()
           : ui.vacio({ icono: 'checkCirculo', titulo: 'No hay tickets abiertos', texto: 'Todos los tickets activos ya los tomó alguien de Mesa de ayuda.' })),
       },
       Object.assign({}, pestanaBorradores(borradores, true), {
@@ -260,7 +261,7 @@
     if (u.rol === 'OPERADOR') {
       return h('div', { class: 'inicio-operador-cuadrantes' }, pestanasTrabajo.map((p, i) =>
         h('section', { class: ['card', 'inicio-operador-bloque', i === 0 && 'inicio-operador-pendientes', p.clave === 'favoritos' && 'inicio-operador-favoritos', p.clave === 'borradores' && 'inicio-operador-borradores'] },
-          h('div', { class: 'card-titulo' }, h('h2', null, p.texto), h('span', { class: 'cuenta-titulo' }, U.formatoNumero(p.cuenta))),
+          h('div', { class: 'card-titulo' }, h('h2', null, p.texto), C.contadorCola(p, 'cuenta-titulo')),
           p.contenido())));
     }
 
