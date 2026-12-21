@@ -978,6 +978,18 @@
     }
     partes.push(h('div', { class: 'pila-sm' }, h('span', { class: 'chico fuerte' }, 'Por qué aparece'), motivos(r)));
     const enlace = r.tipo === 'catalogo' ? '#/soluciones/' + r.id : '#/tickets/' + r.ticket.numero;
+    const textoAbrir = r.tipo === 'catalogo' ? 'Abrir la solución' : 'Abrir el ticket';
+    function abrirDetalle() {
+      if (!o.abrirEnOtraPestana) {
+        location.hash = enlace;
+        return;
+      }
+      // La pestaña necesita heredar la sesión de sessionStorage antes de desvincularse.
+      const nueva = window.open(enlace, '_blank');
+      if (!nueva) throw new Error('Permití las ventanas emergentes para abrir el detalle en otra pestaña.');
+      nueva.opener = null;
+      return false;
+    }
     const m = modal({
       antetitulo: r.tipo === 'catalogo' ? 'Solución' : 'Resolución del ticket #' + r.ticket.numero,
       titulo: r.titulo,
@@ -985,7 +997,7 @@
       cuerpo: partes,
       acciones: [
         { texto: 'Cerrar', clase: 'btn-neutro' },
-        { texto: r.tipo === 'catalogo' ? 'Abrir la solución' : 'Abrir el ticket', clase: 'btn-secundario', fn: () => { location.hash = enlace; } },
+        { texto: textoAbrir + (o.abrirEnOtraPestana ? ' en otra pestaña' : ''), clase: 'btn-secundario', fn: abrirDetalle },
         o.alUsar && { texto: o.textoUsar || 'Usar en la resolución', clase: 'btn-primario', icono: 'check', fn: () => { o.alUsar(r); } },
       ].filter(Boolean),
     });
@@ -1001,10 +1013,18 @@
     const hasta = Math.min(op.total, pagina * op.porPagina);
     return h('div', { class: 'paginador' },
       h('span', null, op.total ? 'Mostrando ' + desde + '–' + hasta + ' de ' + U.formatoNumero(op.total) : 'Sin resultados'),
-      paginas > 1 && h('div', { class: 'fila-sm' },
-        h('button', { type: 'button', class: 'btn btn-neutro btn-sm', disabled: pagina <= 1, onClick: () => op.alCambiar(pagina - 1) }, icono('flechaIzq', 'i-sm'), 'Anterior'),
-        h('span', { class: 'chico' }, 'Página ' + pagina + ' de ' + paginas),
-        h('button', { type: 'button', class: 'btn btn-neutro btn-sm', disabled: pagina >= paginas, onClick: () => op.alCambiar(pagina + 1) }, 'Siguiente', icono('flechaDer', 'i-sm'))));
+      (op.tamanos || paginas > 1) && h('div', { class: 'fila-sm' },
+        op.tamanos && h('label', { class: 'chico paginador-cantidad' }, 'Tickets por página',
+          h('select', { value: op.porPagina, onChange: (e) => op.alCambiarCantidad(e.target.value) },
+            op.tamanos.map((n) => h('option', { value: n }, n)))),
+        paginas > 1 && [
+          h('button', { type: 'button', class: 'btn btn-neutro btn-sm', disabled: pagina <= 1, onClick: () => op.alCambiar(pagina - 1) }, icono('flechaIzq', 'i-sm'), 'Anterior'),
+          h('label', { class: 'chico' }, 'Página',
+            h('select', { value: pagina, 'aria-label': 'Número de página', onChange: (e) => op.alCambiar(Number(e.target.value)) },
+              Array.from({ length: paginas }, (_, i) => h('option', { value: i + 1 }, i + 1))),
+            'de ' + paginas),
+          h('button', { type: 'button', class: 'btn btn-neutro btn-sm', disabled: pagina >= paginas, onClick: () => op.alCambiar(pagina + 1) }, 'Siguiente', icono('flechaDer', 'i-sm')),
+        ]));
   }
 
   /** Celda de tabla que en celulares muestra su etiqueta. */

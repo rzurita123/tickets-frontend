@@ -14,10 +14,12 @@
     const eligeLocalidad = u.rol !== 'CLIENTE';
     const b = op.borrador || null;
     const pre = op.prefill || {}; // datos que llegan desde la búsqueda de soluciones
-    // ORMEN elige Cerrado o Abierto; el del cliente queda Abierto.
+    // El operador queda a cargo de los tickets que registra en curso.
     const esCliente = u.rol === 'CLIENTE';
-    let modo = b || esCliente || op.modoInicial === 'nuevo' ? 'nuevo' : 'resuelto';
-    let solucionCatalogoId = null;
+    const enCurso = u.rol === 'OPERADOR';
+    let modo = b ? (b.registroDirecto ? 'resuelto' : 'nuevo') : op.modoInicial;
+    if (esCliente) modo = 'nuevo';
+    let solucionCatalogoId = b?.solucionBorradorId || null;
     let ticketOrigen = null; // número del ticket del que se copió la solución (sólo informativo)
     const marcar = () => ctx.marcarSucio(true);
 
@@ -74,7 +76,7 @@
     const tituloPagina = h('h1', { id: 'titulo-pagina', tabindex: '-1', class: 'sr-only' });
 
     // ------------------------------------------------------- Secciones ---
-    const chkPrivado = esCliente ? null : h('input', { type: 'checkbox', id: 't-privado', checked: b ? !!b.privado : false });
+    const chkPrivado = esCliente ? null : h('input', { type: 'checkbox', id: 't-privado', checked: b ? !!b.privado : true });
     const iconoPrivado = esCliente ? null : h('span', { class: 'candado-privado', 'aria-hidden': 'true' });
     function pintarPrivacidad(animar) {
       if (!iconoPrivado) return;
@@ -86,7 +88,7 @@
     }
     if (chkPrivado) chkPrivado.addEventListener('change', () => pintarPrivacidad(true));
     pintarPrivacidad();
-    const segModo = b ? null : esCliente
+    const segModo = esCliente
       ? h('div', { class: 'modo-fijo' },
         h('strong', null, 'Abierto'), h('span', null, 'Mesa de ayuda lo va a tomar y te avisamos por correo cuando haya novedades.'))
       : h('fieldset', { class: 'modo-registro modo-ormen' },
@@ -96,7 +98,7 @@
           valor: modo,
           opciones: [
             { valor: 'resuelto', texto: 'Cerrado', detalle: 'Se resolvió durante la llamada', icono: 'checkCirculo' },
-            { valor: 'nuevo', texto: 'Abierto', detalle: 'Todavía no está resuelto', icono: 'reloj' },
+            { valor: 'nuevo', texto: enCurso ? 'En curso' : 'Abierto', detalle: enCurso ? 'Queda asignado a vos' : 'Todavía no está resuelto', icono: 'reloj' },
           ],
           onChange: (v) => cambiarModo(v),
         }));
@@ -132,7 +134,10 @@
       basadaEn);
 
     const btnCrear = h('button', { type: 'submit', class: 'btn btn-primario btn-lg' });
-    const btnBorrador = App.auth.puede('borradores', u) ? h('button', { type: 'button', class: 'btn btn-neutro btn-lg', onClick: guardarBorrador }, ui.icono('borrador', 'i-sm'), 'Guardar borrador') : null;
+    const btnBorrador = App.auth.puede('borradores', u) ? h('button', {
+      id: 'guardar-borrador', type: 'button', class: 'btn btn-neutro btn-lg', onClick: guardarBorrador,
+      title: 'Guardar borrador (Ctrl + S)', 'aria-keyshortcuts': 'Control+S',
+    }, ui.icono('borrador', 'i-sm'), 'Guardar borrador') : null;
     const btnDescartar = b ? h('button', { type: 'button', class: 'btn btn-peligro', onClick: descartar }, ui.icono('basura', 'i-sm'), 'Descartar borrador') : null;
     const acciones = h('div', { class: 'barra-form' },
       btnCrear, btnBorrador,
@@ -143,8 +148,8 @@
     const hojaForm = h('div', { class: 'hoja' }, cardDatos, cardProblema, segModo, acciones);
     const form = h('form', { class: 'pila-lg', novalidate: true, 'aria-labelledby': 'titulo-pagina' },
       resumen, hojaForm);
-    // Elegir Cerrado o Abierto no cuenta como un cambio sin guardar.
-    const marcarSalvoModo = (e) => { if (e.target.name !== 'modo') marcar(); };
+    // Al retomar un borrador también se guarda el modo elegido.
+    const marcarSalvoModo = (e) => { if (b || e.target.name !== 'modo') marcar(); };
     form.addEventListener('input', marcarSalvoModo);
     form.addEventListener('change', marcarSalvoModo);
     form.addEventListener('submit', (e) => { e.preventDefault(); crear(); });
@@ -165,7 +170,9 @@
         return;
       }
       estadoSug.textContent = U.plural(res.length, 'sugerencia', 'sugerencias');
-      res.forEach((r) => listaSug.append(ui.tarjetaSugerencia(r, { alUsar: usarSolucion, textoUsar: 'Agregar a la descripción' })));
+      res.forEach((r) => listaSug.append(ui.tarjetaSugerencia(r, {
+        alUsar: usarSolucion, textoUsar: 'Agregar a la descripción', abrirEnOtraPestana: true,
+      })));
     }
     const actualizarDiferido = U.debounce(actualizarSugerencias, 250);
     [inTitulo, inDesc].forEach((el) => el.addEventListener('input', actualizarDiferido));
@@ -204,7 +211,6 @@
         lateral.hidden = !elegido;
         columnas.className = elegido ? 'dos-columnas-anchas' : 'columna-unica';
       }
-      if (btnBorrador) btnBorrador.hidden = modo === 'resuelto';
       U.vaciar(btnCrear).append(ui.icono(modo === 'resuelto' ? 'checkCirculo' : 'enviar', 'i-sm'), modo === 'resuelto' ? 'Crear ticket cerrado' : 'Crear ticket');
       tituloPagina.textContent = b ? 'Continuar borrador' : 'Crear ticket';
       ctx.titulo(tituloPagina.textContent);
@@ -226,7 +232,7 @@
     }
 
     async function crear() {
-      const opciones = { borradorId: b ? b.id : null, privado: !!(chkPrivado && chkPrivado.checked) };
+      const opciones = { borradorId: b ? b.id : null, privado: !!chkPrivado?.checked, enCurso: enCurso && modo === 'nuevo' };
       if (modo === 'resuelto') {
         Object.assign(opciones, {
           registroDirecto: true,
@@ -236,7 +242,10 @@
       try {
         const t = await S.crearTicket(leer(), u, opciones);
         ctx.marcarSucio(false);
-        ui.toast(modo === 'resuelto' ? 'Ticket #' + t.numero + ' registrado como cerrado.' : 'Ticket #' + t.numero + ' creado.' + (esOperador ? ' Queda abierto, sin asignar.' : ''));
+        const mensaje = t.estado === 'CERRADO' ? ' registrado como cerrado.'
+          : t.estado === 'EN_PROCESO' ? ' en curso, asignado a vos.'
+          : esOperador ? ' creado. Queda abierto, sin asignar.' : ' creado.';
+        ui.toast('Ticket #' + t.numero + mensaje);
         App.router.ir('/tickets/' + t.numero);
       } catch (e) {
         if (e.campos) ui.mostrarErrores(form, e.campos, resumen);
@@ -245,8 +254,12 @@
     }
 
     async function guardarBorrador() {
+      btnBorrador.disabled = true;
       try {
-        const nuevo = await S.guardarBorrador(leer(), u, b ? b.id : null);
+        const nuevo = await S.guardarBorrador({
+          ...leer(), privado: !!chkPrivado?.checked, registroDirecto: modo === 'resuelto',
+          solucionCatalogoId: modo === 'resuelto' ? solucionCatalogoId : null,
+        }, u, b ? b.id : null);
         ctx.marcarSucio(false);
         ui.limpiarErrores(form);
         ui.toast('Borrador guardado.');
@@ -255,6 +268,8 @@
       } catch (e) {
         if (e.campos) ui.mostrarErrores(form, e.campos, resumen);
         else ui.mostrarError(e);
+      } finally {
+        btnBorrador.disabled = false;
       }
     }
 

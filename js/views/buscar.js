@@ -51,6 +51,9 @@
 
     const input = h('input', { type: 'search', id: 'buscar-todo', value: q, placeholder: esCliente ? 'Buscar tickets' : 'Buscar tickets o soluciones', 'aria-label': esCliente ? 'Buscar tickets' : 'Buscar tickets o soluciones' });
     // En escritorio se usa el buscador de la barra; éste es para el celular.
+    if (!q) requestAnimationFrame(() => {
+      if (input.getClientRects().length) input.focus();
+    });
     const form = h('form', { class: 'buscador-rapido buscar-pagina', role: 'search' },
       ui.icono('buscar'), input, h('button', { type: 'submit', class: 'btn btn-oscuro' }, 'Buscar'));
     form.addEventListener('submit', (e) => { e.preventDefault(); ir(input.value); });

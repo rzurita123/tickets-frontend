@@ -413,6 +413,7 @@
     const t = {
       id: 't-' + x.id, numero: x.numero, estado: x.estado, titulo: x.titulo, descripcion: x.descripcion,
       privado: !!x.privado, registroDirecto: !!x.registroDirecto,
+      solucionBorradorId: x.solucionBorradorId || null,
       localidadId: x.localidadId ? 'loc-' + x.localidadId : vacio,
       sistemaId: x.sistema || vacio, subsistemaId: x.subsistema || vacio, criticidadId: x.criticidad || vacio,
       tipoProblemaId: x.tipoProblema || 'tp-nodef',
@@ -551,6 +552,7 @@
     const t = guardarLocal(await pedirTicket('post', '', Object.assign(cuerpoTicket(datos), {
       borradorId: op.borradorId ? idApi(op.borradorId) : null,
       registroDirecto: !!op.registroDirecto,
+      enCurso: !!op.enCurso,
       privado: !!op.privado,
       solucionTexto: limpio(op.solucionTexto),
       solucionCatalogoId: op.solucionCatalogoId || null,
@@ -569,6 +571,9 @@
     if (!tieneAlgo) throw errorDeCampos({ descripcion: 'Para guardar un borrador escribí algo (por ejemplo, una nota en la descripción).' });
     exigir(!id || borradorParaUsuario(id, u), 'El borrador ya no existe.');
     const cuerpo = cuerpoTicket(Object.assign({}, datos, { localidadId: u.rol === 'CLIENTE' ? u.localidadId : datos.localidadId }));
+    cuerpo.registroDirecto = !!datos.registroDirecto;
+    cuerpo.privado = !!datos.privado;
+    cuerpo.solucionCatalogoId = datos.solucionCatalogoId || null;
     const b = guardarLocal(id
       ? await pedirTicket('put', '/borradores/' + idApi(id), cuerpo)
       : await pedirTicket('post', '/borradores', cuerpo));

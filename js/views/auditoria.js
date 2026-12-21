@@ -23,31 +23,28 @@
       { grupo: 'Clientes', opciones: S.usuarios({ rol: 'CLIENTE' }).map((x) => ({ valor: x.id, texto: x.nombre + ' (' + S.nombre('localidades', x.localidadId) + ')' })) },
     ] });
     const selOperacion = ui.select({ id: 'a-operacion', vacio: 'Todas', valor: q.op, opciones: Object.keys(D.OPERACIONES).map((k) => ({ valor: k, texto: D.OPERACIONES[k] })).sort((a, b) => a.texto.localeCompare(b.texto, 'es')) });
-    const inDesde = h('input', { id: 'a-desde', class: 'control', type: 'date', value: q.desde || '' });
-    const inHasta = h('input', { id: 'a-hasta', class: 'control', type: 'date', value: q.hasta || '' });
+    App.fechas.normalizar(q);
+    const fechas = App.fechas.selector('a-fechas', () => q, (desde, hasta) => {
+      q.desde = desde;
+      cambiar('hasta', hasta);
+    });
     const inTicket = h('input', { id: 'a-ticket', class: 'control', type: 'text', inputmode: 'numeric', placeholder: 'Ej.: 1005', value: q.ticket || '' });
     const resultados = h('div');
     const total = h('p', { class: 'chico suave', 'aria-live': 'polite' });
 
-    function aDia(v, finDelDia) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return null;
-      const [a, m, d] = v.split('-').map(Number);
-      return new Date(a, m - 1, d + (finDelDia ? 1 : 0)).toISOString();
-    }
-
     function filtrar() {
       const texto = U.normalizar(q.q);
-      const desde = aDia(q.desde);
-      const hasta = aDia(q.hasta, true);
+      const { desde, hasta } = App.fechas.limites(q);
       const numero = (q.ticket || '').replace(/\D/g, '');
       const t = numero ? S.ticketPorNumero(numero) : null;
-      return registros.filter((r) =>
-        (!q.usuario || r.usuarioId === q.usuario) &&
-        (!q.op || r.operacion === q.op) &&
-        (!desde || r.fecha >= desde) &&
-        (!hasta || r.fecha < hasta) &&
-        (!numero || (t && r.ticketId === t.id)) &&
-        (!texto || U.normalizar(r.detalle).indexOf(texto) >= 0));
+      return registros.filter((r) => {
+        const fecha = new Date(r.fecha).getTime();
+        return (!q.usuario || r.usuarioId === q.usuario) &&
+          (!q.op || r.operacion === q.op) &&
+          fecha >= desde && fecha < hasta &&
+          (!numero || (t && r.ticketId === t.id)) &&
+          (!texto || U.normalizar(r.detalle).indexOf(texto) >= 0);
+      });
     }
 
     function sincronizar() {
@@ -85,8 +82,9 @@
 
     const CLAVES_FILTRO = ['q', 'usuario', 'op', 'desde', 'hasta', 'ticket'];
     const limpiar = h('button', { type: 'button', class: 'enlace-boton chico', onClick: () => {
-      [inBuscar, inTicket, inDesde, inHasta, selUsuario, selOperacion].forEach((el) => { el.value = ''; });
+      [inBuscar, inTicket, selUsuario, selOperacion].forEach((el) => { el.value = ''; });
       CLAVES_FILTRO.forEach((k) => { q[k] = ''; });
+      fechas.actualizar();
       cambiar('p', '');
     } }, 'Limpiar filtros');
 
@@ -119,8 +117,6 @@
     inTicket.addEventListener('input', U.debounce(() => cambiar('ticket', inTicket.value.trim()), 220));
     selUsuario.addEventListener('change', () => cambiar('usuario', selUsuario.value));
     selOperacion.addEventListener('change', () => cambiar('op', selOperacion.value));
-    inDesde.addEventListener('change', () => cambiar('desde', inDesde.value));
-    inHasta.addEventListener('change', () => cambiar('hasta', inHasta.value));
     pintar();
 
     return h('div', { class: 'pila' },
@@ -131,8 +127,7 @@
             ui.campo({ nombre: 'q', id: 'a-buscar', etiqueta: 'Buscar', control: inBuscar, clase: 'buscar' }),
             ui.campo({ nombre: 'usuario', id: 'a-usuario', etiqueta: 'Usuario', control: selUsuario }),
             ui.campo({ nombre: 'op', id: 'a-operacion', etiqueta: 'Operación', control: selOperacion }),
-            ui.campo({ nombre: 'desde', id: 'a-desde', etiqueta: 'Desde', control: inDesde }),
-            ui.campo({ nombre: 'hasta', id: 'a-hasta', etiqueta: 'Hasta', control: inHasta }),
+            ui.campo({ nombre: 'fechas', id: fechas.control.id, etiqueta: 'Fecha', control: fechas.control }),
             ui.campo({ nombre: 'ticket', id: 'a-ticket', etiqueta: 'Ticket', control: inTicket })),
           h('div', { class: 'fila-entre', style: 'margin-bottom: 12px' }, total, limpiar)),
         resultados));
