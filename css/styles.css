@@ -1435,3 +1435,11 @@ tr.fila-privada > td:first-child { box-shadow: inset 4px 0 0 var(--dorado); }
 .marca-fila.priv { color: var(--dorado-oscuro); }
 .card-privada { background: #FFFBF2; border-color: #EFDDB2; }
 .check-privado { padding: 10px 12px; border: 1px dashed #D9C08A; border-radius: var(--radio-sm); background: #FFFBF2; }
+
+/* Soluciones en celular: el buscador en su propia fila y las tres pestañas a la vista. */
+@media (max-width: 760px) {
+  .cola-soluciones .barra-lista { flex-wrap: wrap; }
+  .cola-soluciones .buscar-lista { flex: 1 1 100%; }
+  .cola-soluciones .cola-pestanas { flex-wrap: wrap; }
+  .cola-soluciones .cola-pestanas button { font-size: 14.5px; padding-left: 8px; padding-right: 8px; gap: 6px; }
+}

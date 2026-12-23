@@ -51,6 +51,7 @@
     SOLUCION_EDITADA: 'Solución reutilizable modificada',
     SOLUCION_APROBADA: 'Solución reutilizable aprobada',
     SOLUCION_RECHAZADA: 'Solución reutilizable rechazada',
+    SOLUCION_DESCARTADA: 'Solución reutilizable descartada',
     USUARIO_ALTA: 'Alta de usuario',
     USUARIO_MODIF: 'Modificación de usuario',
     LOCALIDAD_ALTA: 'Alta de localidad',
