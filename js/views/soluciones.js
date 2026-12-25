@@ -21,6 +21,9 @@
     return 'Cargada sin ticket';
   }
 
+  /** El administrador edita cualquiera; un operador, sólo la propia mientras está por aprobar. */
+  const puedeEditar = (s, u) => u.rol === 'ADMINISTRADOR' || (s.estado === 'PENDIENTE' && s.creadaPorId === u.id);
+
   /** Fila del catálogo. */
   function filaSolucion(s, usos, u) {
     const S = App.store;
@@ -163,7 +166,7 @@
           h('a', { class: 'btn btn-primario', href: '#/soluciones/nueva' }, ui.icono('mas', 'i-sm'), esAdmin ? 'Nueva solución reutilizable' : 'Proponer solución reutilizable'),
         ],
       }),
-      h('section', { class: 'cola', 'aria-label': 'Soluciones reutilizables' },
+      h('section', { class: 'cola cola-soluciones', 'aria-label': 'Soluciones reutilizables' },
         h('div', { class: 'cola-cabeza' }, pestanas, barraLista),
         filtros,
         activos,
@@ -224,6 +227,16 @@
       });
     }
 
+    async function descartar() {
+      const ok = await ui.confirmar({ titulo: 'Descartar la solución reutilizable', mensaje: 'Se elimina «' + s.titulo + '» y no se puede recuperar.', textoConfirmar: 'Descartar', peligro: true });
+      if (!ok) return;
+      try {
+        await S.descartarSolucion(s.id, u);
+        ui.toast('Solución reutilizable descartada.');
+        App.router.ir('/soluciones?estado=PENDIENTE');
+      } catch (e) { ui.mostrarError(e); }
+    }
+
     // Columna principal
     const principal = h('div', { class: 'pila-lg' },
       h('section', { class: 'card pila', 'aria-labelledby': 'sec-pasos' },
@@ -250,10 +263,16 @@
             h('a', { class: 'btn btn-neutro', href: '#/soluciones/' + s.id + '/editar?aprobar=1' }, ui.icono('editar', 'i-sm'), 'Editar y aprobar'),
             h('button', { type: 'button', class: 'btn btn-peligro', onClick: rechazar }, ui.icono('xCirculo', 'i-sm'), 'Rechazar')))
         : ui.aviso('Esperando aprobación.', null, 'borrador'));
+      if (!esAdmin && puedeEditar(s, u)) {
+        lateral.append(h('a', { class: 'btn btn-neutro', href: '#/soluciones/' + s.id + '/editar' }, ui.icono('editar', 'i-sm'), 'Editar'));
+      }
     } else if (s.estado === 'RECHAZADA') {
       lateral.append(ui.aviso([h('strong', null, 'Rechazada'), ' por ', revisor ? revisor.nombre : '—', ' el ', U.fecha(s.revisadaEn), '. Motivo: ', s.motivoRechazo || '—'], 'rojo'));
     } else if (esAdmin) {
       lateral.append(h('a', { class: 'btn btn-neutro', href: '#/soluciones/' + s.id + '/editar' }, ui.icono('editar', 'i-sm'), 'Editar'));
+    }
+    if (s.creadaPorId === u.id && s.estado === 'PENDIENTE') {
+      lateral.append(h('button', { type: 'button', class: 'btn btn-peligro', onClick: descartar }, ui.icono('xCirculo', 'i-sm'), 'Descartar'));
     }
     const datos = [
       ['Estado', ui.badgeSolucion(s.estado)],
@@ -294,8 +313,8 @@
     const esAdmin = u.rol === 'ADMINISTRADOR';
     const existente = ctx.params.id ? S.solucion(ctx.params.id) : null;
     if (ctx.params.id && !existente) return App.vistas.noEncontrado(ctx);
-    if (existente && !esAdmin) return App.vistas.sinAcceso(ctx);
-    const aprobarAlGuardar = !!existente && existente.estado === 'PENDIENTE' && ctx.query.aprobar === '1';
+    if (existente && !puedeEditar(existente, u)) return App.vistas.sinAcceso(ctx);
+    const aprobarAlGuardar = esAdmin && !!existente && existente.estado === 'PENDIENTE' && ctx.query.aprobar === '1';
     const marcar = () => ctx.marcarSucio(true);
 
     const inTitulo = h('input', { id: 'sol-titulo', class: 'control', type: 'text', maxlength: '120', value: existente ? existente.titulo : '' });

@@ -983,12 +983,26 @@
     if (Object.keys(e).length) throw errorDeCampos(e);
     const existente = id ? solucion(id) : null;
     exigir(!id || existente, 'La solución no existe.');
-    exigir(!existente || u.rol === 'ADMINISTRADOR', 'Sólo un administrador puede modificar soluciones reutilizables.');
+    exigir(!existente || u.rol === 'ADMINISTRADOR' || (existente.estado === 'PENDIENTE' && existente.creadaPorId === u.id),
+      'Sólo podés modificar tus propuestas mientras están por aprobar.');
     const s = guardarSolucionLocal(await enviar((tk) => (existente
       ? App.api.put('/api/soluciones/' + encodeURIComponent(id), cuerpoSolucion(datos), tk)
       : App.api.post('/api/soluciones', cuerpoSolucion(datos), tk))));
     asentar();
     return s;
+  }
+
+  /** Sólo quien la creó, y mientras esté por aprobar. */
+  async function descartarSolucion(id, u) {
+    const s = solucion(id);
+    exigir(s, 'La solución no existe.');
+    exigir(u && s.creadaPorId === u.id, 'Sólo quien creó la solución puede descartarla.');
+    exigir(s.estado === 'PENDIENTE', 'Sólo se puede descartar una solución que está por aprobar.');
+    await enviar((tk) => App.api.del('/api/soluciones/' + encodeURIComponent(id), tk));
+    listaSoluciones = listaSoluciones.filter((x) => x.id !== id);
+    listaFavoritos = listaFavoritos.filter((f) => !(f.tipo === 'solucion' && f.id === id));
+    listaTickets.forEach(agregarPropuestas);
+    asentar();
   }
 
   async function revisarSolucion(id, u, aprobar, motivo, cambios) {
@@ -1098,7 +1112,7 @@
     ticketDesdeApi, crearTicket, guardarBorrador, descartarBorrador,
     comentar, asignar, liberar, elevar, bloquear, desbloquear, modificarClasificacion, cerrar, reabrir,
     // soluciones
-    proponerSolucion, guardarSolucion, aprobarSolucion, rechazarSolucion,
+    proponerSolucion, guardarSolucion, aprobarSolucion, rechazarSolucion, descartarSolucion,
     // administración
     guardarItemCatalogo, cambiarActivoItem, guardarParametros,
     LIMITES_PARAMETROS, NOMBRES_CATALOGO,

@@ -468,7 +468,9 @@
       if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); agregar(); }
       else if (e.key === 'Backspace' && !input.value && palabras.length) quitar(palabras.length - 1);
     });
-    input.addEventListener('blur', agregar);
+    // Si el foco pasa a un botón, la etiqueta no se agrega todavía: correría el botón y se perdería el clic.
+    // La palabra no se pierde, valor() la toma al enviar.
+    input.addEventListener('blur', (e) => { if (!(e.relatedTarget && e.relatedTarget.tagName === 'BUTTON')) agregar(); });
     pintar();
     return {
       el: h('div', { class: 'pila-sm' }, input, lista),
