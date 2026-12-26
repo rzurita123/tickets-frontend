@@ -33,12 +33,20 @@
       ui.campo({ nombre: 'usuario', id: 'login-usuario', etiqueta: 'Usuario', control: inUsuario }),
       ui.campo({ nombre: 'contrasena', id: 'login-clave', etiqueta: 'Contraseña', control: inClave }),
       boton);
+
+    function mostrarIngresando(activo) {
+      boton.disabled = activo;
+      boton.classList.toggle('btn-cargando', activo);
+      boton.setAttribute('aria-busy', String(activo));
+      boton.textContent = activo ? 'Ingresando…' : 'Ingresar';
+    }
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       U.vaciar(errorGeneral);
-      boton.disabled = true;
+      mostrarIngresando(true);
       const r = await App.auth.ingresar(inUsuario.value, inClave.value);
-      boton.disabled = false;
+      mostrarIngresando(false);
       if (r.errores) { ui.mostrarErrores(form, r.errores); return; }
       ui.limpiarErrores(form);
       if (!r.ok) { errorGeneral.append(ui.aviso(r.mensaje, 'rojo')); inClave.select(); return; }

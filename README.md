@@ -8,9 +8,9 @@ Cada push a `develop`, `release/**` o `main` publica el sitio en Cloudflare Work
 
 | Rama | Entorno de GitHub | Worker |
 | --- | --- | --- |
-| `develop` | develop | `tickets-frontend-develop` |
-| `release/**`, `hotfix/**` | testing | `tickets-frontend-testing` |
-| `main` | produccion | `tickets-frontend` |
+| `develop` | develop | `tickets-dev` |
+| `release/**`, `hotfix/**` | testing | `tickets-test` |
+| `main` | produccion | `tickets` |
 
 Cada entorno necesita la variable `API_URL` con la dirección de la Api en Azure. El repositorio necesita los secretos `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
 
