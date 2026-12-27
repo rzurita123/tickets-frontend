@@ -2,9 +2,9 @@ import { defineConfig } from 'cf/config';
 
 // Un Worker de solo archivos estáticos por entorno.
 const NOMBRES: Record<string, string> = {
-  produccion: 'tickets-frontend',
-  develop: 'tickets-frontend-develop',
-  testing: 'tickets-frontend-testing',
+  produccion: 'tickets',
+  develop: 'tickets-dev',
+  testing: 'tickets-test',
 };
 
 export default defineConfig(({ mode }) => ({
