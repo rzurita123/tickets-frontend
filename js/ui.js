@@ -789,6 +789,18 @@
       valor,
       cargar,
       textoPlano: () => U.textoPlano(valor().texto),
+      agregarFragmento(texto) {
+        const separar = !!valor().texto.trim();
+        area.focus({ preventScroll: true });
+        const rango = document.createRange();
+        rango.selectNodeContents(area);
+        rango.collapse(false);
+        const nodos = separar ? [h('br'), h('br')] : [];
+        insertarEn(rango, [...nodos, document.createTextNode(texto)]);
+        avisar();
+        area.scrollTop = area.scrollHeight;
+        area.scrollIntoView({ block: 'nearest' });
+      },
       enfocar: () => area.focus(),
     };
   }
