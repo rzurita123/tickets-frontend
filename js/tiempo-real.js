@@ -26,7 +26,10 @@
   const refrescarTickets = agrupar(() => App.store.actualizarTickets());
   const refrescarSoluciones = agrupar(() => App.store.actualizarSoluciones());
 
+  const refrescarGrabaciones = () => window.dispatchEvent(new Event('grabacionesCambiaron'));
+
   function refrescar() {
+    refrescarGrabaciones();
     refrescarTickets();
     refrescarSoluciones();
   }
@@ -54,6 +57,7 @@
       .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (r) => (App.auth.usuarioActual() ? ESPERAS_RECONEXION[r.previousRetryCount] ?? null : null) })
       .configureLogging(window.signalR.LogLevel.Warning)
       .build();
+    c.on('grabacionesCambiaron', refrescarGrabaciones);
     c.on('ticketsCambiaron', refrescarTickets);
     c.on('solucionesCambiaron', refrescarSoluciones);
     c.onreconnected(refrescar);

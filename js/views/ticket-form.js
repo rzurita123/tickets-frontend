@@ -286,12 +286,12 @@
 
     // --------------------------------------------------------- Columnas ---
     const lateral = esOperador
-      ? h('aside', { class: 'panel-sugerencias', 'aria-labelledby': 'sec-sugerencias' },
+      ? App.panelLlamadas(ctx,
         h('section', { class: 'card pila' },
           h('div', { class: 'fila-entre' },
             h('h2', { id: 'sec-sugerencias', class: 'fila-sm' }, ui.icono('bombilla'), 'Sugerencias'),
             estadoSug),
-          listaSug))
+          listaSug), editorDesc)
       : null;
 
     const encabezado = h('div', { class: 'cabecera' },
